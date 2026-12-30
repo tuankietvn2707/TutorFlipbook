@@ -1,146 +1,124 @@
-import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { Book } from '../../types';
-import { loadBookById } from '../dbService';
-import { auth, db, withTimeout } from './firebaseClient';
-import { OperationType, handleFirestoreError } from './firebaseErrors';
+import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
+import type { Book } from '../../types';
+import { changeStoredBook, loadBookById } from '../dbService';
+import { normalizeCategory, requireCompleteBook } from '../bookIntegrity';
+import { assertLibrarySession, isCurrentSession } from '../librarySession';
+import { showToast } from '../../utils/toast';
+import { auth, db } from './firebaseClient';
 import { getVerifiedEmailLibraryId } from './firebaseLibraryPath';
 import { compressCoverImageForCloud, sanitizeFirestoreId } from './firebaseMediaHelpers';
 import { uploadBookPagesToCloud } from './firebasePageSync';
-import { uploadBookAudioToCloud } from './firebaseAudioSync';
+import { checkCloudTracks, uploadBookAudioToCloud } from './firebaseAudioSync';
 import { updateCloudSyncStatus } from './firebaseSyncState';
-import {
-  deleteBookFromCloud,
-  hydrateBookFromCloud,
-  markBookAsKnownInCloud,
-  stopCloudBooksSubscription,
-  subscribeToCloudBooks
-} from './firebaseCloudBooks';
+import { markBookAsKnownInCloud } from './firebaseCloudBooks';
 
 export {
-  deleteBookFromCloud,
-  hydrateBookFromCloud,
-  stopCloudBooksSubscription,
-  subscribeToCloudBooks
-};
+  deleteBookFromCloud, hydrateBookFromCloud, stopCloudBooksSubscription, subscribeToCloudBooks
+} from './firebaseCloudBooks';
 
-export async function syncBookToCloud(
-  book: Book,
-  options: { includePages?: boolean; includeAudio?: boolean } = {}
-): Promise<void> {
+type Options = { includePages?: boolean; includeAudio?: boolean };
+let queue = Promise.resolve();
+
+export async function syncBookToCloud(book: Book, options: Options = {}): Promise<void> {
   const libraryId = getVerifiedEmailLibraryId();
   const uid = auth.currentUser?.uid;
   if (!libraryId || !uid) return;
-
-  const bookId = sanitizeFirestoreId(book.id);
-  const bookPath = `libraries/${libraryId}/books/${bookId}`;
-  const bookRef = doc(db, 'libraries', libraryId, 'books', bookId);
-
-  const includePages = options.includePages ?? true;
-  const includeAudio = options.includeAudio ?? true;
-
-  updateCloudSyncStatus({
-    isSyncing: true,
-    syncingLabel: `Đang kiểm tra "${book.title}" trên Cloud...`,
-    progressPercent: 5
+  requireCompleteBook(book);
+  const task = queue.then(async () => {
+    assertLibrarySession();
+    const stored = await loadBookById(book.id);
+    const latest = stored && (stored.lastModified ?? 0) >= (book.lastModified ?? 0) ? stored : book;
+    if (latest.cloudRevision !== undefined && latest.cloudRevision === latest.lastModified) return;
+    await upload(latest, uid, libraryId, options);
   });
+  queue = task.catch(() => undefined);
+  return task;
+}
 
+export function syncInBackground(book: Book, options?: Options): void {
+  void syncBookToCloud(book, options).catch(() => {
+    if (isCurrentSession()) showToast('Đã lưu trên máy. Chưa đồng bộ được, hãy kiểm tra Cloud trước khi thử lại.');
+  });
+}
+
+async function upload(book: Book, uid: string, libraryId: string, options: Options): Promise<void> {
+  requireCompleteBook(book);
+  const bookId = sanitizeFirestoreId(book.id);
+  const tracks = book.audioTracks || [];
+  if (!book.id || bookId !== book.id || tracks.some(t => t.id !== sanitizeFirestoreId(t.id))) {
+    throw new Error('Mã sách hoặc bài nghe không hợp lệ.');
+  }
+  const ref = doc(db, 'libraries', libraryId, 'books', bookId);
+  const revision = book.lastModified ?? Date.now();
+  const progress = (progressPercent: number, syncingLabel: string) =>
+    updateCloudSyncStatus({ isSyncing: true, syncingLabel, progressPercent });
+
+  progress(5, 'Đang kiểm tra phiên bản sách…');
   try {
-    const existingSnap = await withTimeout(getDoc(bookRef), 25000, 'Kiểm tra sách trên Cloud quá thời gian chờ.');
-    const isNewBook = !existingSnap.exists();
-
-    updateCloudSyncStatus({
-      syncingLabel: `Đang chuẩn bị bìa sách "${book.title}"...`,
-      progressPercent: 10
-    });
-    const coverImage = await compressCoverImageForCloud(book.coverImage || book.pages?.[0] || '');
-    const audioCount = book.audioTracks?.length || 0;
-    const baseFields = {
-      ownerId: uid,
-      title: (book.title || 'Untitled Book').slice(0, 300),
-      category: (book.category || 'textbook').slice(0, 64),
-      color: (book.color || 'emerald').slice(0, 32),
-      totalPages: Math.max(0, book.totalPages || book.pages?.length || 0),
-      coverImage,
-      videoUrl: (book.videoUrl || '').slice(0, 2048),
-      audioCount,
-      syncStatus: 'syncing',
-      lastModified: book.lastModified || Date.now(),
-      updatedAt: serverTimestamp()
+    const coverImage = await compressCoverImageForCloud(book.coverImage || book.pages[0]);
+    const fields = {
+      ownerId: uid, title: (book.title || 'Sách').slice(0, 300),
+      category: normalizeCategory(book.category), color: (book.color || 'emerald').slice(0, 32),
+      totalPages: book.totalPages, coverImage, videoUrl: (book.videoUrl || '').slice(0, 2048),
+      audioCount: tracks.length, syncStatus: 'syncing', lastModified: revision, updatedAt: serverTimestamp()
     };
 
-    updateCloudSyncStatus({
-      syncingLabel: `Đang ghi thông tin "${book.title}" lên Cloud...`,
-      progressPercent: 12
+    if (options.includeAudio === false && (tracks.length || book.deletedTrackIds?.length)) {
+      throw new Error('Cần đồng bộ cả bài nghe để giữ đúng nội dung sách.');
+    }
+    const knownTracks = book.cloudRevision !== undefined || book.pendingRevision !== undefined
+      ? await checkCloudTracks(libraryId, bookId, tracks, book.deletedTrackIds) : undefined;
+    // Claim the version atomically so two devices cannot silently replace one another.
+    const mode = await runTransaction(db, async tx => {
+      const remote = (await tx.get(ref)).data();
+      assertLibrarySession();
+      if (!remote) {
+        if (book.cloudRevision !== undefined) throw new Error('Sách đã bị xóa ở thiết bị khác.');
+        tx.set(ref, { ...fields, id: bookId, ownerEmail: libraryId, createdAt: serverTimestamp(),
+          bookCreatedAt: (book.createdAt || new Date().toISOString()).slice(0, 64) });
+        return 'new';
+      }
+      if (remote.totalPages !== book.totalPages) throw new Error('Số trang không khớp với Cloud.');
+      if (remote.lastModified === revision) return remote.syncStatus === 'synced' ? 'done' : 'retry';
+      if (remote.syncStatus === 'syncing' && remote.lastModified === book.pendingRevision) {
+        tx.update(ref, fields);
+        return 'retry';
+      }
+      if (remote.syncStatus !== 'synced' || remote.lastModified !== book.cloudRevision) {
+        throw new Error('Cloud có thay đổi chưa tải về. Đã giữ cả hai bản.');
+      }
+      tx.update(ref, fields);
+      return 'edit';
     });
 
-    if (!isNewBook) {
-      await withTimeout(updateDoc(bookRef, baseFields), 25000);
-    } else {
-      await withTimeout(
-        setDoc(bookRef, {
-          id: bookId,
-          ownerEmail: libraryId,
-          ...baseFields,
-          bookCreatedAt: (book.createdAt || new Date().toISOString()).slice(0, 64),
-          createdAt: serverTimestamp()
-        }),
-        25000,
-        'Lưu thông tin sách lên Cloud quá thời gian chờ.'
-      );
-    }
-
-    const fullLocal =
-      book.pages && book.pages.length > 1 ? book : (await loadBookById(book.id)) || book;
-
-    if ((includePages || isNewBook) && fullLocal.pages?.length) {
-      updateCloudSyncStatus({
-        syncingLabel: `Đang nén & tải ${fullLocal.pages.length} trang "${book.title}"...`,
-        progressPercent: 15
+    if (mode !== 'done') {
+      await changeStoredBook(bookId, local => {
+        if (local && !local.summaryOnly) return { ...local, pendingRevision: revision };
       });
-      await uploadBookPagesToCloud(
-        libraryId,
-        uid,
-        bookId,
-        fullLocal.pages,
-        (done, total) => {
-          const pct = Math.min(75, 16 + Math.round((done / Math.max(1, total)) * 59));
-          updateCloudSyncStatus({
-            progressPercent: pct,
-            syncingLabel: `Đang tải trang "${book.title}" (${done}/${total} gói)...`
-          });
-        },
-        isNewBook
-      );
+      // The editor never replaces a PDF. Only a new book or its retry needs pages.
+      if (mode === 'new' || (mode === 'retry' && book.cloudRevision === undefined)) {
+        await uploadBookPagesToCloud(libraryId, uid, bookId, book.pages,
+          (n, total) => progress(10 + Math.round(n / total * 60), 'Đang tải trang sách…'), mode === 'new');
+      }
+      assertLibrarySession();
+      await uploadBookAudioToCloud(libraryId, uid, bookId, tracks,
+        (n, total) => progress(75 + Math.round(n / Math.max(total, 1) * 20), 'Đang tải bài nghe…'),
+        mode === 'new', book.deletedTrackIds, knownTracks, mode === 'retry');
+      await runTransaction(db, async tx => {
+        const current = (await tx.get(ref)).data();
+        assertLibrarySession();
+        if (current?.lastModified !== revision) throw new Error('Phiên bản sách đã thay đổi.');
+        tx.update(ref, { syncStatus: 'synced', updatedAt: serverTimestamp() });
+      });
     }
-
-    if (includeAudio && (fullLocal.audioTracks?.length || !isNewBook)) {
-      const tracks = fullLocal.audioTracks || [];
-      await uploadBookAudioToCloud(
-        libraryId,
-        uid,
-        bookId,
-        tracks,
-        (done, total) => {
-          const pct = Math.min(95, 75 + Math.round((done / Math.max(1, total)) * 20));
-          updateCloudSyncStatus({
-            progressPercent: pct,
-            syncingLabel: `Đang tải Audio "${book.title}" (${done}/${total})...`
-          });
-        },
-        isNewBook
-      );
-    }
-
-    await withTimeout(updateDoc(bookRef, { syncStatus: 'synced', updatedAt: serverTimestamp() }), 20000);
-    markBookAsKnownInCloud(bookId);
-    updateCloudSyncStatus({
-      isSyncing: false,
-      syncingLabel: 'Đã đồng bộ xong',
-      progressPercent: 100,
-      lastSyncedAt: new Date().toLocaleTimeString('vi-VN')
+    await changeStoredBook(bookId, local => {
+      if (!local || local.summaryOnly || local.cloudRevision !== book.cloudRevision) return;
+      return { ...local, cloudRevision: revision, pendingRevision: undefined,
+        deletedTrackIds: local.deletedTrackIds?.filter(id => !book.deletedTrackIds?.includes(id)) };
     });
-  } catch (err) {
-    updateCloudSyncStatus({ isSyncing: false, syncingLabel: '', progressPercent: 0 });
-    handleFirestoreError(err, OperationType.WRITE, bookPath);
+    markBookAsKnownInCloud(bookId);
+    updateCloudSyncStatus({ progressPercent: 100, lastSyncedAt: new Date().toLocaleTimeString('vi-VN') });
+  } finally {
+    updateCloudSyncStatus({ isSyncing: false, syncingLabel: '' });
   }
 }

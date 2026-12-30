@@ -1,3 +1,4 @@
+import { bookSummary } from '../services/bookIntegrity';
 import { appState } from '../state/appState';
 import { Book } from '../types';
 import { showToast } from '../utils/toast';
@@ -27,8 +28,8 @@ export function initializeAppListeners(): void {
   setupSidebarListeners({
     onShowLibrary: showLibraryView,
     onResumeReader: showReaderView,
-    onOpenTeachingMeet: () => {
-      showReaderView();
+    onOpenTeachingMeet: async () => {
+      await showReaderView();
       if (appState.get('currentBook') && !appState.get('isTeachingMode')) {
         toggleFullscreenTeachingMode();
       }
@@ -77,28 +78,17 @@ export function initializeAppListeners(): void {
   });
 
   setupUploadModalListeners((newBook: Book) => {
-    const updated = [newBook, ...appState.get('allBooks')];
+    const updated = [bookSummary(newBook), ...appState.get('allBooks')];
     appState.set('allBooks', updated);
     renderLibraryGrid();
     updateHeaderStats(updated.length);
-    openBookInReader(newBook);
-    showReaderView();
+    appState.set('currentBook', newBook);
+    void showReaderView();
+    void openBookInReader(newBook);
     showToast(`🎉 Sách "${newBook.title}" đã được tải lên thành công!`);
   });
 
-  setupBatchMediaListeners((updatedBook: Book) => {
-    const all = appState.get('allBooks');
-    const idx = all.findIndex(b => b.id === updatedBook.id);
-    if (idx !== -1) {
-      all[idx] = updatedBook;
-      appState.set('allBooks', [...all]);
-    }
-    const cur = appState.get('currentBook');
-    if (cur && cur.id === updatedBook.id) {
-      appState.set('currentBook', { ...updatedBook });
-    }
-    renderLibraryGrid();
-  });
+  setupBatchMediaListeners(() => renderLibraryGrid());
 
   setupCloudSyncListeners();
   registerLibrarySyncCallback(() => {

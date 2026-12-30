@@ -59,6 +59,10 @@ export function renderBatchMediaModalHtml(): string {
         </div>
       </div>
 
+      <label class="block text-xs font-bold text-slate-700">Thư mục bài nghe (tùy chọn)
+        <input id="batch-folder-name" maxlength="200" placeholder="Ví dụ Unit 1" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2" />
+      </label>
+
       <!-- Batch File List Table -->
       <div class="space-y-2">
         <div class="flex items-center justify-between text-xs font-black text-slate-600 px-1">
@@ -75,7 +79,7 @@ export function renderBatchMediaModalHtml(): string {
       <!-- Batch Actions -->
       <div class="flex items-center justify-between pt-3 border-t-2 border-slate-100">
         <span class="text-xs font-bold text-emerald-600 flex items-center gap-1">
-          <i data-lucide="hard-drive" class="w-4 h-4"></i> Lưu trữ Google Drive & Offline
+          <i data-lucide="hard-drive" class="w-4 h-4"></i> Lưu trữ cục bộ & Firebase Cloud
         </span>
         <div class="flex items-center gap-2">
           <button id="btn-cancel-batch" class="btn-3d btn-white font-extrabold px-4 py-2 rounded-xl text-xs">Đóng</button>

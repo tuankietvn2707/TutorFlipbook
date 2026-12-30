@@ -1,7 +1,8 @@
+import { joinParts } from '../bookIntegrity';
 import {
   collection,
   doc,
-  getDocs,
+  getDocsFromServer,
   query,
   serverTimestamp,
   where,
@@ -28,7 +29,7 @@ export async function uploadBookPagesToCloud(
   if (!isNewBook) {
     try {
       const snap = await withTimeout(
-        getDocs(query(colRef, where('ownerEmail', '==', libraryId), where('bookId', '==', bookId))),
+        getDocsFromServer(query(colRef, where('ownerEmail', '==', libraryId), where('bookId', '==', bookId))),
         25000,
         'Kiểm tra danh sách trang sách quá thời gian chờ.'
       );
@@ -61,16 +62,8 @@ export async function uploadBookPagesToCloud(
   }
 
   const desiredIdSet = new Set(desiredDocs.map((d) => d.id));
-  const staleIds = Array.from(existingIds).filter((id) => !desiredIdSet.has(id));
-
-  for (let i = 0; i < staleIds.length; i += 50) {
-    const batch = writeBatch(db);
-    staleIds.slice(i, i + 50).forEach((id) => batch.delete(doc(colRef, id)));
-    try {
-      await withTimeout(batch.commit(), 25000);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, pagesPath);
-    }
+  if (Array.from(existingIds).some(id => !desiredIdSet.has(id))) {
+    throw new Error('Số trang trên Cloud không khớp. Đã giữ nguyên dữ liệu cũ.');
   }
 
   onProgress?.(0, desiredDocs.length);
@@ -123,28 +116,22 @@ export async function downloadBookPagesFromCloud(
 
   try {
     const snap = await withTimeout(
-      getDocs(query(colRef, where(ownerField, '==', libraryId), where('bookId', '==', bookId))),
+      getDocsFromServer(query(colRef, where(ownerField, '==', libraryId), where('bookId', '==', bookId))),
       30000
     );
-    const byPage = new Map<number, Array<{ partIndex: number; chunk: string }>>();
-
-    snap.forEach((d) => {
-      const data = d.data() as {
-        pageIndex?: number;
-        partIndex?: number;
-        chunk?: string;
-      };
-      if (typeof data.pageIndex !== 'number' || typeof data.chunk !== 'string') return;
-      const list = byPage.get(data.pageIndex) || [];
-      list.push({ partIndex: data.partIndex ?? 0, chunk: data.chunk });
-      byPage.set(data.pageIndex, list);
+    const byPage = new Map<number, { count: number; parts: {index: number; value: string}[] }>();
+    snap.forEach(d => {
+      const {pageIndex, partIndex, totalParts, chunk} = d.data();
+      if (!Number.isInteger(pageIndex) || pageIndex < 0) throw new Error('Số trang không hợp lệ.');
+      const group = byPage.get(pageIndex) || { count: totalParts, parts: [] };
+      if (group.count !== totalParts) throw new Error('Số phần của trang không khớp.');
+      group.parts.push({index: partIndex, value: chunk});
+      byPage.set(pageIndex, group);
     });
-
-    const sortedPageIndices = Array.from(byPage.keys()).sort((a, b) => a - b);
-    return sortedPageIndices.map((idx) => {
-      const parts = byPage.get(idx) || [];
-      parts.sort((a, b) => a.partIndex - b.partIndex);
-      return parts.map((p) => p.chunk).join('');
+    return Array.from({length: byPage.size}, (_, i) => {
+      const group = byPage.get(i);
+      if (!group) throw new Error('Thiếu trang trên Cloud.');
+      return joinParts(group.parts, group.count);
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, pagesPath);
@@ -160,7 +147,7 @@ export async function deleteAllBookPagesFromCloud(
 
   try {
     const snap = await withTimeout(
-      getDocs(query(colRef, where('ownerEmail', '==', libraryId), where('bookId', '==', bookId))),
+      getDocsFromServer(query(colRef, where('ownerEmail', '==', libraryId), where('bookId', '==', bookId))),
       25000
     );
     const docs = snap.docs;

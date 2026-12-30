@@ -1,3 +1,4 @@
+import { assertLibrarySession } from '../librarySession';
 import {
   collection,
   doc,
@@ -13,6 +14,7 @@ import { auth, db, withTimeout } from './firebaseClient';
 import { OperationType, handleFirestoreError } from './firebaseErrors';
 
 export function getVerifiedEmailLibraryId(): string | null {
+  assertLibrarySession();
   const user = auth.currentUser;
   if (!user || !user.emailVerified || !user.email) return null;
   return user.email.trim().toLowerCase();

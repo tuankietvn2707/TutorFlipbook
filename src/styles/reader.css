@@ -78,7 +78,7 @@ body.teaching-mode-active #reader-stage {
 #media-player-dock,
 #media-mini-pill,
 #apple-audio-playlist-drawer {
-  z-index: 60 !important;
+  z-index: 46 !important;
 }
 
 .teaching-floating-widget {

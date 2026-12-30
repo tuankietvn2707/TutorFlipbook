@@ -174,10 +174,10 @@ export function setupCloudSyncListeners(): void {
       showToast('⚠️ Vui lòng đăng nhập và xác minh Email trước khi đồng bộ.');
       return;
     }
-    showToast('☁️ Đang đồng bộ toàn bộ sách & file Audio lên Firebase...');
+    showToast('☁️ Đang đồng bộ các thay đổi lên Firebase…');
     try {
       const count = await syncAllLocalBooksToCloud();
-      showToast(`✅ Đã đồng bộ xong ${count} cuốn sách lên Firebase Cloud!`);
+      showToast(count ? `Đã đồng bộ ${count} cuốn sách.` : 'Không có thay đổi mới cần tải lên.');
     } catch (err: any) {
       showToast(`⚠️ Đồng bộ thất bại: ${err?.message || 'Lỗi kết nối Cloud'}`);
     }

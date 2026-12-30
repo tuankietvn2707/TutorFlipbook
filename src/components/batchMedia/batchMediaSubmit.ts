@@ -1,8 +1,5 @@
 import { AudioTrack, Book } from '../../types';
-import { appState } from '../../state/appState';
-import { saveBookToDB } from '../../services/dbService';
-import { syncBookToCloud } from '../../services/firebaseService';
-import { naturalSortAudioTracks } from '../../utils/sorting';
+import { tryEditAudio } from '../../services/bookEditor';
 import { showToast } from '../../utils/toast';
 import { readFileAsAudioDataURL, detectAudioFormatLabel } from '../../utils/audioHelper';
 import { isWavFormat, fileToWavBlob } from '../../services/audioService';
@@ -20,20 +17,14 @@ export async function submitBatchAudioToBook(
 
   const select = document.getElementById('batch-target-book-select') as HTMLSelectElement;
   const targetBookId = select?.value;
-  const books = appState.get('allBooks');
-  const targetBook = books.find(b => b.id === targetBookId);
-
-  if (!targetBook) {
-    showToast('⚠️ Vui lòng chọn sách để gán file audio');
+  if (!targetBookId) {
+    showToast('Vui lòng chọn sách để gán file audio');
     return;
-  }
-
-  if (!targetBook.audioTracks) {
-    targetBook.audioTracks = [];
   }
 
   showToast(`⏳ Đang lưu trữ ${batchAudioQueue.length} file audio vào sách...`);
 
+  const folder = (document.getElementById('batch-folder-name') as HTMLInputElement)?.value.trim();
   const newTracks: AudioTrack[] = [];
   for (let i = 0; i < batchAudioQueue.length; i++) {
     const item = batchAudioQueue[i];
@@ -56,7 +47,7 @@ export async function submitBatchAudioToBook(
         url: dataUrl,
         blob: wavBlob,
         size: item.size,
-        folder: item.folder,
+        folder: folder || item.folder,
         fileType: format
       });
     } catch {
@@ -65,18 +56,16 @@ export async function submitBatchAudioToBook(
         id: 'track_' + Date.now() + '_' + i + '_' + Math.random().toString(36).substr(2, 5),
         name: item.name,
         url,
-        blob: wavBlob,
+        blob: wavBlob || item.file,
         size: item.size,
-        folder: item.folder,
+        folder: folder || item.folder,
         fileType: format
       });
     }
   }
 
-  targetBook.audioTracks = naturalSortAudioTracks([...targetBook.audioTracks, ...newTracks]);
-  targetBook.lastModified = Date.now();
-  await saveBookToDB(targetBook);
-  void syncBookToCloud(targetBook, { includePages: false, includeAudio: true });
+  const targetBook = await tryEditAudio(targetBookId, { add: newTracks });
+  if (!targetBook) return;
 
   clearBatchAudioQueue();
   onCloseModal();

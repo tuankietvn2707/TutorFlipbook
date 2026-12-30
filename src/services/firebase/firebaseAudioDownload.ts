@@ -1,4 +1,5 @@
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { joinParts } from '../bookIntegrity';
+import { collection, getDocsFromServer, query, where } from 'firebase/firestore';
 import { AudioTrack } from '../../types';
 import { db } from './firebaseClient';
 import { OperationType, handleFirestoreError } from './firebaseErrors';
@@ -14,11 +15,17 @@ export async function downloadBookAudioFromCloud(
   const ownerField = collectionRoot === 'libraries' ? 'ownerEmail' : 'ownerId';
 
   try {
-    const snap = await getDocs(
+    const snap = await getDocsFromServer(
       query(tracksCol, where(ownerField, '==', libraryId), where('bookId', '==', bookId))
     );
     const trackMetas = snap.docs
-      .map((d) => d.data() as any)
+      .map(d => {
+        const data = d.data();
+        if (data.id !== d.id || !Number.isInteger(data.totalChunks) || data.totalChunks < 0) {
+          throw new Error('Thông tin bài nghe không hợp lệ.');
+        }
+        return data;
+      })
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 
     const results: AudioTrack[] = [];
@@ -35,7 +42,7 @@ export async function downloadBookAudioFromCloud(
           meta.id,
           'chunks'
         );
-        const cSnap = await getDocs(
+        const cSnap = await getDocsFromServer(
           query(
             chunksCol,
             where(ownerField, '==', libraryId),
@@ -43,12 +50,11 @@ export async function downloadBookAudioFromCloud(
             where('trackId', '==', meta.id)
           )
         );
-        const parts = cSnap.docs
-          .map((d) => d.data() as { chunkIndex?: number; data?: string })
-          .sort((a, b) => (a.chunkIndex ?? 0) - (b.chunkIndex ?? 0));
-        dataString = parts.map((p) => p.data || '').join('');
+        dataString = joinParts(cSnap.docs.map(d => ({
+          index: d.data().chunkIndex, value: d.data().data
+        })), meta.totalChunks);
       }
-      results.push(reconstructAudioTrack(meta, dataString));
+      results.push(reconstructAudioTrack({ ...meta, id: meta.id, name: meta.name }, dataString));
     }
     return results;
   } catch (err) {

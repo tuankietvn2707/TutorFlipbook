@@ -36,7 +36,7 @@ export function renderDeleteConfirmModalHtml(): string {
       <!-- Caution Alert Box -->
       <div class="p-3 bg-red-50 border border-red-200 rounded-xl text-[11px] font-bold text-red-700 text-left flex items-start gap-2">
         <i data-lucide="alert-triangle" class="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5"></i>
-        <span>Hành động này sẽ xóa toàn bộ các trang sách và bài nghe audio gắn kèm khỏi bộ nhớ thiết bị.</span>
+        <span>Hành động này sẽ xóa toàn bộ các trang sách và bài nghe audio gắn kèm khỏi thiết bị và thư viện Firebase của tài khoản đang đồng bộ.</span>
       </div>
 
       <!-- Modal Action Buttons -->
@@ -80,8 +80,13 @@ export function setupDeleteConfirmListeners(onBookDeleted: (id: string) => void)
   document.getElementById('btn-confirm-delete')?.addEventListener('click', async () => {
     if (bookToDelete) {
       const id = bookToDelete.id;
-      await deleteBookFromDB(id);
-      void deleteBookFromCloud(id);
+      try {
+        await deleteBookFromCloud(id);
+        await deleteBookFromDB(id);
+      } catch {
+        showToast('Không thể xóa sách. Hãy kiểm tra kết nối rồi thử lại.');
+        return;
+      }
       closeDeleteConfirmModal();
       showToast('🗑️ Đã xóa cuốn sách khỏi thư viện');
       onBookDeleted(id);

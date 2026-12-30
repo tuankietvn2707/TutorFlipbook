@@ -2,8 +2,7 @@ import { AudioTrack, Book } from '../../types';
 import { appState } from '../../state/appState';
 import { showToast } from '../../utils/toast';
 import { refreshLucideIcons } from '../../utils/icons';
-import { saveBookToDB } from '../../services/dbService';
-import { syncBookToCloud } from '../../services/firebaseService';
+import { tryEditAudio } from '../../services/bookEditor';
 import { detectAudioFormatLabel } from '../../utils/audioHelper';
 import { mediaDockState } from './mediaDockState';
 
@@ -113,11 +112,9 @@ export function renderPlaylistDrawer(tracks: AudioTrack[]): void {
       const book = appState.get('currentBook');
       if (!book || !book.audioTracks) return;
       if (!confirm('Bạn có chắc chắn muốn xóa bài nghe này?')) return;
-      book.audioTracks = book.audioTracks.filter(t => t.id !== trackId);
-      book.lastModified = Date.now();
-      await saveBookToDB(book);
-      void syncBookToCloud(book, { includePages: false, includeAudio: true });
-      registeredCallbacks.onRefreshDock(book);
+      const saved = await tryEditAudio(book.id, { remove: trackId });
+      if (!saved) return;
+      registeredCallbacks.onRefreshDock(saved);
       showToast('🗑️ Đã xóa bài nghe');
     });
   });

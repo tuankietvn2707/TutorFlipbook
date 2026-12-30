@@ -94,7 +94,7 @@ export function renderCloudSyncModalHtml(): string {
         </div>
 
         <p class="text-[11px] font-medium text-emerald-800">
-          Mọi sách PDF và Audio (.WAV/.MP3) tự động đồng bộ giữa đăng nhập Google và Email có cùng địa chỉ.
+          Chỉ đồng bộ sách của tài khoản này. Đăng xuất để xem sách cục bộ và sách cũ chưa xác định chủ sở hữu.
         </p>
 
         <div id="cloud-sync-progress-wrap" class="hidden space-y-1">
@@ -108,7 +108,7 @@ export function renderCloudSyncModalHtml(): string {
 
         <button type="button" id="btn-cloud-push-all" class="w-full btn-3d btn-green text-white font-bold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-2 cursor-pointer">
           <i data-lucide="cloud-upload" class="w-4 h-4"></i>
-          <span>Đồng bộ toàn bộ sách hiện có lên Firebase Cloud</span>
+          <span>Đồng bộ các thay đổi lên Firebase Cloud</span>
         </button>
       </div>
 

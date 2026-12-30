@@ -1,3 +1,4 @@
+import { requireCompleteBook } from '../../services/bookIntegrity';
 import { Book } from '../../types';
 import { appState } from '../../state/appState';
 import { playFlipSound } from '../../services/audioService';
@@ -45,6 +46,7 @@ function computePageDimensions(): { pageWidth: number; pageHeight: number; isMob
 }
 
 export function initPageFlip(book: Book, initialPage = 0): void {
+  requireCompleteBook(book);
   const flipbookParent = document.getElementById('reader-flipbook-container');
   if (!flipbookParent) return;
 
@@ -62,10 +64,7 @@ export function initPageFlip(book: Book, initialPage = 0): void {
   const container = document.getElementById('flipbook-book');
   if (!container) return;
 
-  const safePages = Array.isArray(book.pages) && book.pages.length > 0
-    ? book.pages
-    : [book.coverImage || EMPTY_PAGE_DATA_URL, book.coverImage || EMPTY_PAGE_DATA_URL];
-  const pagesToRender = safePages.length === 1 ? [safePages[0], safePages[0]] : safePages;
+  const pagesToRender = book.pages;
 
   const titleEl = document.getElementById('reader-book-title');
   const metaEl = document.getElementById('reader-book-meta');
@@ -105,7 +104,12 @@ export function initPageFlip(book: Book, initialPage = 0): void {
   });
 
   const PageFlipConstructor = getPageFlipConstructor();
-  if (PageFlipConstructor) {
+  if (pagesToRender.length === 1) {
+    container.style.width = pageWidth + 'px';
+    container.style.height = pageHeight + 'px';
+    container.firstElementChild?.classList.add('w-full', 'h-full');
+    appState.set('pageFlipInstance', null);
+  } else if (PageFlipConstructor) {
     try {
       const instance = new PageFlipConstructor(container, {
         width: pageWidth,

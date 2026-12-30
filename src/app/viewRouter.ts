@@ -1,7 +1,7 @@
 import { Book } from '../types';
 import { appState } from '../state/appState';
 import { loadAllBooksFromDB, loadBookById } from '../services/dbService';
-import { hydrateBookFromCloud } from '../services/firebaseService';
+import { resolveBook } from '../services/bookEditor';
 import { showToast, showLoader } from '../utils/toast';
 import { updateHeaderStats } from '../components/Header';
 import { renderLibraryGrid } from '../components/LibraryView';
@@ -29,11 +29,11 @@ export function showLibraryView(): void {
   renderLibraryGrid();
 }
 
-export function showReaderView(): void {
+export async function showReaderView(): Promise<void> {
   const curBook = appState.get('currentBook');
   const allBooks = appState.get('allBooks');
   if (!curBook && allBooks.length > 0) {
-    openBookInReader(allBooks[0]);
+    return handleOpenBook(allBooks[0]);
   } else if (!curBook) {
     showToast('⚠️ Bạn chưa chọn cuốn sách nào để đọc');
     return;
@@ -78,33 +78,14 @@ export async function handleOpenBook(bookOrId: Book | string): Promise<void> {
     return;
   }
 
-  if (!book.pages || book.pages.length <= 1) {
-    try {
-      const dbFull = await loadBookById(book.id);
-      if (dbFull && dbFull.pages && dbFull.pages.length > 0) {
-        book = { ...book, ...dbFull };
-      }
-    } catch (e) {
-      console.warn('Error fetching full book record:', e);
-    }
-  }
-
-  const needsCloudPages = !book.pages || (book.totalPages > 1 && book.pages.length <= 1);
-  const needsCloudAudio =
-    book.audioTracks && book.audioTracks.length > 0 && !book.audioTracks[0]?.url && !book.audioTracks[0]?.blob;
-
-  if (needsCloudPages || needsCloudAudio) {
-    showLoader(true, 'Đang tải sách & bài nghe từ Firebase Cloud...');
-    try {
-      const cloudBook = await hydrateBookFromCloud(book.id);
-      if (cloudBook && cloudBook.pages && cloudBook.pages.length > 0) {
-        book = cloudBook;
-      }
-    } catch (e) {
-      console.warn('Could not hydrate book from Firebase Cloud:', e);
-    } finally {
-      showLoader(false);
-    }
+  showLoader(true, 'Đang tải trang sách và bài nghe…');
+  try {
+    book = await resolveBook(book.id);
+  } catch {
+    showToast('Không thể mở sách vì thiếu trang hoặc bài nghe. Kiểm tra kết nối rồi thử lại.');
+    return;
+  } finally {
+    showLoader(false);
   }
 
   appState.set('currentBook', book);

@@ -1,33 +1,35 @@
 import { AudioTrack } from '../../types';
 import { appState } from '../../state/appState';
-import { naturalSortAudioTracks } from '../../utils/sorting';
 import { showToast } from '../../utils/toast';
-import { saveBookToDB } from '../../services/dbService';
-import { syncBookToCloud } from '../../services/firebaseService';
+import { tryEditAudio } from '../../services/bookEditor';
 import { isWavFormat, fileToWavBlob } from '../../services/audioService';
 import {
   readFileAsAudioDataURL,
   detectAudioFormatLabel,
   isAudioFile
 } from '../../utils/audioHelper';
-import { initMediaDock } from './mediaDockController';
 
 export async function handleAddAudioFilesToBook(files: FileList | null): Promise<void> {
   if (!files || files.length === 0) return;
+  const selected = Array.from(files);
   const curBook = appState.get('currentBook');
   if (!curBook) {
     showToast('⚠️ Vui lòng mở một cuốn sách trước khi thêm bài nghe');
     return;
   }
 
-  const folderPrompt = prompt('Tạo thư mục/Unit cho các file audio này? (Ví dụ: Unit 1, Bài 1. Để trống nếu không cần):', '') || '';
-  const baseFolder = folderPrompt.trim();
+  let baseFolder = '';
+  try {
+    baseFolder = prompt('Thư mục bài nghe (tùy chọn)', '')?.trim() || '';
+  } catch {
+    // Embedded browsers may disable native prompt dialogs.
+  }
 
   showToast(`⏳ Đang xử lý ${files.length} tệp âm thanh (WAV/MP3)...`);
 
   const newTracks: AudioTrack[] = [];
-  for (let i = 0; i < files.length; i++) {
-    const file = files[i];
+  for (let i = 0; i < selected.length; i++) {
+    const file = selected[i];
     if (!isAudioFile(file)) continue;
 
     const isWav = isWavFormat(file.name);
@@ -67,21 +69,7 @@ export async function handleAddAudioFilesToBook(files: FileList | null): Promise
     return;
   }
 
-  const existing = curBook.audioTracks || [];
-  curBook.audioTracks = naturalSortAudioTracks([...existing, ...newTracks]);
-  curBook.lastModified = Date.now();
-
-  await saveBookToDB(curBook);
-  void syncBookToCloud(curBook, { includePages: false, includeAudio: true });
-  appState.set('currentBook', { ...curBook });
-
-  const allBooks = appState.get('allBooks');
-  const idx = allBooks.findIndex(b => b.id === curBook.id);
-  if (idx !== -1) {
-    allBooks[idx] = { ...curBook };
-    appState.set('allBooks', [...allBooks]);
-  }
-
-  initMediaDock(curBook);
+  const saved = await tryEditAudio(curBook.id, { add: newTracks });
+  if (!saved) return;
   showToast(`🎉 Đã thêm thành công ${newTracks.length} bài nghe (.WAV/.MP3) vào sách!`);
 }

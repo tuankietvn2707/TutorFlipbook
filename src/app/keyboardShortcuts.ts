@@ -2,7 +2,6 @@ import { appState } from '../state/appState';
 import { toggleLaser, toggleSpotlight, clearAllAnnotations } from '../services/annotationService';
 import { showToast } from '../utils/toast';
 import {
-  openBookInReader,
   flipNextPage,
   flipPrevPage,
   flipFirstPage,
@@ -35,8 +34,7 @@ function ensureReaderView(): boolean {
   }
   if (all && all.length > 0) {
     showReaderView();
-    openBookInReader(all[0]);
-    return true;
+    return false;
   }
   showToast('📚 Thư viện chưa có sách. Vui lòng tải sách lên để trải nghiệm!');
   return false;

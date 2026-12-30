@@ -39,6 +39,7 @@ export function setupBatchMediaListeners(onBatchAddedToBook: (book: Book) => voi
   input?.addEventListener('change', (e: any) => {
     if (e.target.files && e.target.files.length > 0) {
       addFilesToQueue(Array.from(e.target.files));
+      e.target.value = '';
     }
   });
 
@@ -46,6 +47,7 @@ export function setupBatchMediaListeners(onBatchAddedToBook: (book: Book) => voi
     if (e.target.files && e.target.files.length > 0) {
       const audioFiles = Array.from(e.target.files as FileList).filter(f => isAudioFile(f));
       if (audioFiles.length > 0) addFilesToQueue(audioFiles);
+      e.target.value = '';
     }
   });
 
@@ -78,7 +80,10 @@ export function setupBatchMediaListeners(onBatchAddedToBook: (book: Book) => voi
   document.getElementById('btn-close-batch-modal')?.addEventListener('click', closeBatchMediaModal);
   document.getElementById('btn-cancel-batch')?.addEventListener('click', closeBatchMediaModal);
 
-  document.getElementById('btn-submit-batch')?.addEventListener('click', () => {
-    submitBatchAudioToBook(closeBatchMediaModal, onBatchAddedToBook);
+  document.getElementById('btn-submit-batch')?.addEventListener('click', async e => {
+    const button = e.currentTarget as HTMLButtonElement;
+    button.disabled = true;
+    try { await submitBatchAudioToBook(closeBatchMediaModal, onBatchAddedToBook); }
+    finally { button.disabled = false; }
   });
 }

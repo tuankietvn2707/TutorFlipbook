@@ -1,3 +1,5 @@
+import { assertLibrarySession, isCurrentSession } from '../librarySession';
+import { waitForRegistration } from './firebaseEmailAuth';
 import {
   User,
   onAuthStateChanged,
@@ -71,6 +73,7 @@ export async function activateVerifiedUserSync(): Promise<void> {
   await upsertUserProfile(user);
   await ensureEmailLibraryDoc(user.uid, libraryId);
 
+  assertLibrarySession();
   if (activeLibraryId === libraryId) return;
   activeLibraryId = libraryId;
 
@@ -98,6 +101,15 @@ export async function signOutFirebase(): Promise<void> {
 
 export function initFirebaseAuthListener(): () => void {
   return onAuthStateChanged(auth, async (user) => {
+    if (!isCurrentSession()) {
+      stopCloudBooksSubscription();
+      document.querySelectorAll('audio,video').forEach(el => (el as HTMLMediaElement).pause());
+      document.getElementById('root')?.replaceChildren('Đang chuyển thư viện…');
+      await waitForRegistration();
+      // Discard book URLs, modals, pending edits and in-memory media from the prior account.
+      window.location.replace(window.location.pathname);
+      return;
+    }
     authHooks.forEach((fn) => fn(user));
 
     if (user && user.emailVerified && user.email) {

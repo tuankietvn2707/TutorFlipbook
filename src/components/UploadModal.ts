@@ -1,7 +1,7 @@
 import { Book } from '../types';
-import { extractPagesFromPdfFile } from '../services/pdfService';
+import { normalizeCategory } from '../services/bookIntegrity';
 import { saveBookToDB } from '../services/dbService';
-import { syncBookToCloud } from '../services/firebaseService';
+import { syncInBackground } from '../services/firebase/firebaseSyncService';
 import { showToast, showLoader } from '../utils/toast';
 import { isAudioFile } from '../utils/audioHelper';
 import {
@@ -27,6 +27,17 @@ export function closeUploadModal(): void {
 }
 
 export function setupUploadModalListeners(onBookCreated: (book: Book) => void): void {
+  const submit = document.getElementById('btn-submit-book') as HTMLButtonElement;
+  let pendingAudio = 0;
+  async function attachAudio(files: File[]) {
+    pendingAudio++;
+    submit.disabled = true;
+    try { await handleBatchAudios(files); }
+    finally {
+      pendingAudio--;
+      submit.disabled = pendingAudio > 0;
+    }
+  }
   const dropzone = document.getElementById('dropzone');
   const fileInput = document.getElementById('file-pdf-input') as HTMLInputElement;
   const batchAudioInput = document.getElementById('input-modal-batch-audio') as HTMLInputElement;
@@ -56,13 +67,14 @@ export function setupUploadModalListeners(onBookCreated: (book: Book) => void): 
       const pdf = files.find(f => f.type === 'application/pdf' || f.name.endsWith('.pdf'));
       const audios = files.filter(f => isAudioFile(f));
       if (pdf) handleSelectedPdf(pdf);
-      if (audios.length > 0) handleBatchAudios(audios);
+      if (audios.length > 0) void attachAudio(audios);
     }
   });
 
   batchAudioInput?.addEventListener('change', (e: any) => {
     if (e.target.files && e.target.files.length > 0) {
-      handleBatchAudios(Array.from(e.target.files));
+      void attachAudio(Array.from(e.target.files));
+      e.target.value = '';
     }
   });
 
@@ -90,11 +102,13 @@ export function setupUploadModalListeners(onBookCreated: (book: Book) => void): 
     showLoader(true, 'Đang phân tích và render trang sách PDF...');
 
     try {
+      const { extractPagesFromPdfFile } = await import('../services/pdfService');
       const pages = await extractPagesFromPdfFile(selectedPdfFile);
       const newBook: Book = {
         id: 'book_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
         title,
-        category: 'general',
+        category: normalizeCategory((document.getElementById('select-book-category') as HTMLSelectElement)?.value),
+        fullContent: true,
         color,
         totalPages: pages.length,
         coverImage: pages[0],
@@ -106,7 +120,7 @@ export function setupUploadModalListeners(onBookCreated: (book: Book) => void): 
       };
 
       await saveBookToDB(newBook);
-      void syncBookToCloud(newBook, { includePages: true, includeAudio: true });
+      syncInBackground(newBook, { includePages: true, includeAudio: true });
       showLoader(false);
       showToast(`🎉 Đã tải lên và render thành công ${pages.length} trang sách!`);
       onBookCreated(newBook);

@@ -1,4 +1,4 @@
-import { collection, deleteDoc, getDocs, query, where, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, getDocsFromServer, query, where, writeBatch } from 'firebase/firestore';
 import { db } from './firebaseClient';
 import { OperationType, handleFirestoreError } from './firebaseErrors';
 
@@ -19,7 +19,7 @@ export async function deleteTrackChunksFromCloud(
     'chunks'
   );
   try {
-    const snap = await getDocs(
+    const snap = await getDocsFromServer(
       query(
         colRef,
         where('ownerEmail', '==', libraryId),
@@ -44,7 +44,7 @@ export async function deleteBookAudioFromCloud(
   const tracksPath = `libraries/${libraryId}/books/${bookId}/audioTracks`;
   const tracksCol = collection(db, 'libraries', libraryId, 'books', bookId, 'audioTracks');
   try {
-    const snap = await getDocs(
+    const snap = await getDocsFromServer(
       query(tracksCol, where('ownerEmail', '==', libraryId), where('bookId', '==', bookId))
     );
     for (const trackDoc of snap.docs) {

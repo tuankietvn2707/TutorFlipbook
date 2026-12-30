@@ -2,8 +2,7 @@ import { appState } from '../../state/appState';
 import { naturalSortAudioTracks } from '../../utils/sorting';
 import { showToast } from '../../utils/toast';
 import { refreshLucideIcons } from '../../utils/icons';
-import { saveBookToDB } from '../../services/dbService';
-import { syncBookToCloud } from '../../services/firebaseService';
+import { tryEditAudio } from '../../services/bookEditor';
 import { cleanupAudioPipeline } from '../../services/audioService';
 import { mediaDockState, formatTime } from './mediaDockState';
 import { renderPlaylistDrawer, registerPlaylistCallbacks } from './mediaDockPlaylist';
@@ -104,17 +103,9 @@ export function setupMediaDockListeners(callbacks: { onOpenBatchMedia?: () => vo
     const currentTrack = appState.get('currentAudioTrack');
     if (!book || !book.audioTracks || !currentTrack) return;
     if (!confirm(`Bạn có chắc chắn muốn xóa bài nghe "${currentTrack.name}" khỏi sách?`)) return;
-    book.audioTracks = book.audioTracks.filter(t => t.id !== currentTrack.id);
-    book.lastModified = Date.now();
-    await saveBookToDB(book);
-    void syncBookToCloud(book, { includePages: false, includeAudio: true });
-    const allBooks = appState.get('allBooks');
-    const idx = allBooks.findIndex(b => b.id === book.id);
-    if (idx !== -1) {
-      allBooks[idx] = { ...book };
-      appState.set('allBooks', [...allBooks]);
-    }
-    initMediaDock(book, true);
+    const saved = await tryEditAudio(book.id, { remove: currentTrack.id });
+    if (!saved) return;
+    initMediaDock(saved, true);
     showToast('🗑️ Đã xóa bài nghe khỏi sách');
   });
 
@@ -124,11 +115,7 @@ export function setupMediaDockListeners(callbacks: { onOpenBatchMedia?: () => vo
       showToast('⚠️ Không có bài nghe để sắp xếp');
       return;
     }
-    book.audioTracks = naturalSortAudioTracks(book.audioTracks);
-    book.lastModified = Date.now();
-    await saveBookToDB(book);
-    void syncBookToCloud(book, { includePages: false, includeAudio: true });
-    initMediaDock(book);
+    if (!await tryEditAudio(book.id, { sort: true })) return;
     showToast('🔢 Đã sắp xếp lại bài nghe theo thứ tự tự nhiên (1..10)!');
   });
 

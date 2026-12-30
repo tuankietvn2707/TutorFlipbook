@@ -1,4 +1,5 @@
-import { StrictMode } from 'react';
+import { auth } from './services/firebase/firebaseClient';
+import { bindLibrarySession } from './services/librarySession';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
@@ -20,8 +21,10 @@ if (typeof window !== 'undefined') {
   });
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+// The imperative DOM listeners in App are registered once per session.
+auth.authStateReady().then(() => {
+  bindLibrarySession();
+  createRoot(document.getElementById('root')!).render(<App />);
+}).catch(() => {
+  document.getElementById('root')!.textContent = 'Không thể mở thư viện. Vui lòng tải lại trang.';
+});

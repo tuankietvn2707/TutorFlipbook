@@ -56,6 +56,15 @@ export function renderUploadModalHtml(): string {
           />
         </div>
 
+        <div>
+          <label for="select-book-category" class="block font-black text-[11px] text-slate-700 uppercase tracking-wider mb-1">Danh mục</label>
+          <select id="select-book-category" class="w-full px-3.5 py-2 bg-[#F0F0F0] border-2 border-b-4 border-[#E5E5E5] rounded-xl font-bold text-xs sm:text-sm">
+            <option value="textbook">Giáo trình</option>
+            <option value="exercise">Bài tập</option>
+            <option value="reference">Tham khảo</option>
+          </select>
+        </div>
+
         <!-- 3D Book Theme Color Selection -->
         <div>
           <label class="block font-black text-[11px] text-slate-700 uppercase tracking-wider mb-1">Màu Bìa 3D Chủ Đạo</label>
@@ -108,7 +117,7 @@ export function renderUploadModalHtml(): string {
       <div class="flex items-center justify-between pt-3 border-t-2 border-slate-100">
         <div class="flex items-center gap-1.5 text-xs text-slate-500 font-bold">
           <i data-lucide="hard-drive" class="w-4 h-4 text-emerald-500"></i>
-          <span>Lưu trữ cục bộ & Google Drive</span>
+          <span>Lưu trữ cục bộ & Firebase Cloud</span>
         </div>
         <div class="flex items-center gap-2">
           <button id="btn-cancel-upload" class="btn-3d btn-white font-extrabold px-4 py-2 rounded-xl text-xs">Hủy</button>

@@ -67,7 +67,7 @@ export function refreshCloudSyncUI(
         if (spanEl) {
           spanEl.innerText = syncStatus.isSyncing
             ? 'Đang đồng bộ dữ liệu lên Cloud...'
-            : 'Đồng bộ toàn bộ sách hiện có lên Firebase Cloud';
+            : 'Đồng bộ các thay đổi lên Firebase Cloud';
         }
       }
       if (headerBtnLabel) {

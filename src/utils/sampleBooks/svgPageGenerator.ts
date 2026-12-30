@@ -32,7 +32,7 @@ export function createSvgPageDataUrl(
     <text x="70" y="136" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="900" font-size="17" fill="#1E293B">Unit ${pageNum}: Interactive Digital Classroom</text>
     <text x="54" y="172" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="600" font-size="13" fill="#64748B">
       <tspan x="54" dy="0">Sách lật 3D tương tác kết hợp phát bài nghe Audio, video bài giảng,</tspan>
-      <tspan x="54" dy="22">bút vẽ chú thích trực quan cho giáo viên và đồng bộ Google Drive.</tspan>
+      <tspan x="54" dy="22">bút vẽ chú thích trực quan cho giáo viên và đồng bộ Firebase Cloud.</tspan>
     </text>
 
     <g transform="translate(36, 266)">

@@ -32,19 +32,15 @@ export async function extractPagesFromPdfFile(
 
   const arrayBuffer = await file.arrayBuffer();
   const loadingTask = activePdfLib.getDocument({ data: arrayBuffer });
-  const pdfDoc = await loadingTask.promise;
-  const numPages = pdfDoc.numPages;
 
   const pageImages: string[] = [];
   const canvas = document.createElement('canvas');
-  // Use hardware-accelerated 2D context for faster GPU rasterization
-  const ctx = canvas.getContext('2d');
-
-  if (!ctx) {
-    throw new Error('Không thể khởi tạo Canvas 2D');
-  }
-
   try {
+    const pdfDoc = await loadingTask.promise;
+    const numPages = pdfDoc.numPages;
+    // Use hardware-accelerated 2D context for faster GPU rasterization
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Không thể khởi tạo Canvas 2D');
     for (let pageNum = 1; pageNum <= numPages; pageNum++) {
       if (getIsOperationCancelled()) {
         throw new Error('Thao tác render PDF đã bị hủy!');
@@ -98,11 +94,9 @@ export async function extractPagesFromPdfFile(
     
     // CRITICAL: Destroy PDF document to clear huge worker and main-thread memory cache
     try {
-      if (pdfDoc) {
-        await pdfDoc.destroy();
-      }
+      await loadingTask.destroy();
     } catch (e) {
-      console.warn('Error destroying pdfDoc', e);
+      console.warn('Error destroying PDF loading task', e);
     }
   }
 

@@ -1,3 +1,4 @@
+import { cleanupAudioPipeline } from '../../services/audioService';
 import { appState } from '../../state/appState';
 import { refreshLucideIcons } from '../../utils/icons';
 import { mediaDockState, formatTime } from './mediaDockState';
@@ -122,11 +123,15 @@ export function setupKeyboardAndStateSubscriptions(): void {
       refreshLucideIcons();
     } else {
       dock?.classList.add('hidden');
+      mini?.classList.add('hidden');
     }
   });
 
   appState.subscribe('currentBook', (book) => {
-    if (!book) {
+    if (!book || !book.audioTracks?.length) {
+      cleanupAudioPipeline(mediaDockState.audioElement);
+      appState.update({ isPlayingAudio: false, currentAudioTrack: null });
+      if (!book) appState.set('isMediaDockOpen', false);
       updatePlayButtonUI(false);
     }
     initMediaDock(book);

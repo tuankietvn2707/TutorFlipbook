@@ -21,6 +21,14 @@ export interface Book {
   createdAt: string;
   lastModified?: number;
   isSample?: boolean;
+  /** Summary rows contain no editable page or audio content. */
+  summaryOnly?: boolean;
+  needsRefresh?: boolean;
+  fullContent?: boolean;
+  /** Last complete remote revision incorporated into the local copy. */
+  cloudRevision?: number;
+  pendingRevision?: number;
+  deletedTrackIds?: string[];
 }
 
 export type CategoryFilter = 'all' | 'textbook' | 'exercise' | 'reference';

@@ -1,3 +1,4 @@
+import { refreshLucideIcons } from '../../utils/icons';
 import { appState } from '../../state/appState';
 import { naturalSortAudioTracks } from '../../utils/sorting';
 
@@ -16,6 +17,8 @@ export function getBatchAudioQueue(): BatchQueueItem[] {
 
 export function clearBatchAudioQueue(): void {
   batchAudioQueue = [];
+  const field = document.getElementById('batch-folder-name') as HTMLInputElement;
+  if (field) field.value = '';
   updateQueueListUI();
 }
 
@@ -92,18 +95,13 @@ export function updateQueueListUI(): void {
     )
     .join('');
 
-  if (window.lucide) {
-    window.lucide.createIcons();
-  }
+  refreshLucideIcons();
 }
 
 export function addFilesToQueue(files: File[]): void {
-  const folderPrompt = prompt('Tạo thư mục cho các file audio này? (Ví dụ: Unit 1, Bài 1. Để trống nếu không cần):', '') || '';
-  const baseFolder = folderPrompt.trim();
-
   for (const f of files) {
-    let trackFolder = baseFolder;
-    if (!trackFolder && f.webkitRelativePath) {
+    let trackFolder: string | undefined;
+    if (f.webkitRelativePath) {
       const parts = f.webkitRelativePath.split('/');
       if (parts.length > 1) {
         trackFolder = parts[parts.length - 2];

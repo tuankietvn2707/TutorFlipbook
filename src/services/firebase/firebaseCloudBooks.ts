@@ -1,171 +1,108 @@
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  onSnapshot,
-  query,
-  where
-} from 'firebase/firestore';
-import { Book } from '../../types';
+import { collection, deleteDoc, doc, onSnapshot, query, where } from 'firebase/firestore';
+import type { Book } from '../../types';
 import { appState } from '../../state/appState';
-import {
-  deleteBookFromDB,
-  loadAllBooksFromDB,
-  loadBookById,
-  saveBookToDB
-} from '../dbService';
-import { auth, db } from './firebaseClient';
-import { OperationType, handleFirestoreError } from './firebaseErrors';
+import { bookSummary } from '../bookIntegrity';
+import { changeStoredBook, loadAllBooksFromDB, storeCloudSummary } from '../dbService';
+import { assertLibrarySession, isCurrentSession } from '../librarySession';
+import { showToast } from '../../utils/toast';
+import { db } from './firebaseClient';
 import { getVerifiedEmailLibraryId } from './firebaseLibraryPath';
 import { sanitizeFirestoreId } from './firebaseMediaHelpers';
-import { deleteAllBookPagesFromCloud, downloadBookPagesFromCloud } from './firebasePageSync';
+import { deleteAllBookPagesFromCloud } from './firebasePageSync';
 import { deleteBookAudioFromCloud } from './firebaseAudioDelete';
-import { downloadBookAudioFromCloud } from './firebaseAudioDownload';
 import { updateCloudSyncStatus } from './firebaseSyncState';
+import { downloadCompleteBook } from './firebaseBookDownload';
 
-let activeBooksUnsubscribe: (() => void) | null = null;
+let unsubscribe: (() => void) | undefined;
+let generation = 0;
 const knownCloudIds = new Set<string>();
 
 export function markBookAsKnownInCloud(bookId: string): void {
-  knownCloudIds.add(sanitizeFirestoreId(bookId));
+  knownCloudIds.add(bookId);
 }
 
 export function stopCloudBooksSubscription(): void {
-  activeBooksUnsubscribe?.();
-  activeBooksUnsubscribe = null;
+  generation++;
+  unsubscribe?.();
+  unsubscribe = undefined;
   knownCloudIds.clear();
 }
 
 export async function hydrateBookFromCloud(bookId: string): Promise<Book | null> {
   const libraryId = getVerifiedEmailLibraryId();
-  if (!libraryId || !auth.currentUser?.uid) return null;
-  const safeId = sanitizeFirestoreId(bookId);
-  const bookRef = doc(db, 'libraries', libraryId, 'books', safeId);
-
-  try {
-    const metaSnap = await getDoc(bookRef);
-    if (!metaSnap.exists()) return null;
-    const meta = metaSnap.data() as any;
-
-    const pages = await downloadBookPagesFromCloud(libraryId, safeId, 'libraries');
-    const audioTracks = await downloadBookAudioFromCloud(libraryId, safeId, 'libraries');
-    const hydrated: Book = {
-      id: meta.id || bookId,
-      title: meta.title || 'Sách Cloud',
-      category: meta.category || 'textbook',
-      color: meta.color || 'emerald',
-      totalPages: pages.length || meta.totalPages || 0,
-      coverImage: meta.coverImage || pages[0] || '',
-      pages,
-      audioTracks,
-      videoUrl: meta.videoUrl || '',
-      createdAt: meta.bookCreatedAt || new Date().toISOString(),
-      lastModified: meta.lastModified || Date.now()
-    };
-
-    await saveBookToDB(hydrated);
-    const all = appState.get('allBooks');
-    const idx = all.findIndex((b) => b.id === hydrated.id);
-    if (idx !== -1) {
-      all[idx] = hydrated;
-      appState.set('allBooks', [...all]);
+  if (!libraryId) return null;
+  const book = await downloadCompleteBook(libraryId, sanitizeFirestoreId(bookId), 'libraries');
+  if (!book) return null;
+  await changeStoredBook(book.id, current => {
+    if (current && !current.summaryOnly && current.lastModified !== current.cloudRevision) {
+      throw new Error('Sách có thay đổi trên máy chưa đồng bộ.');
     }
-    return hydrated;
-  } catch (err) {
-    handleFirestoreError(err, OperationType.GET, `libraries/${libraryId}/books/${safeId}`);
-  }
+    return book;
+  });
+  appState.set('allBooks', appState.get('allBooks').map(b => b.id === book.id ? bookSummary(book) : b));
+  return book;
 }
 
 export async function deleteBookFromCloud(bookId: string): Promise<void> {
   const libraryId = getVerifiedEmailLibraryId();
   if (!libraryId) return;
   const safeId = sanitizeFirestoreId(bookId);
-  const bookPath = `libraries/${libraryId}/books/${safeId}`;
-
-  try {
-    await deleteAllBookPagesFromCloud(libraryId, safeId);
-    await deleteBookAudioFromCloud(libraryId, safeId);
-    await deleteDoc(doc(db, 'libraries', libraryId, 'books', safeId));
-    knownCloudIds.delete(safeId);
-    updateCloudSyncStatus({
-      cloudBookCount: knownCloudIds.size,
-      lastSyncedAt: new Date().toLocaleTimeString('vi-VN')
-    });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.DELETE, bookPath);
-  }
+  await deleteAllBookPagesFromCloud(libraryId, safeId);
+  await deleteBookAudioFromCloud(libraryId, safeId);
+  assertLibrarySession();
+  await deleteDoc(doc(db, 'libraries', libraryId, 'books', safeId));
+  knownCloudIds.delete(safeId);
+  updateCloudSyncStatus({ cloudBookCount: knownCloudIds.size });
 }
 
 export function subscribeToCloudBooks(
-  libraryId: string,
-  onSyncedChange: () => void,
+  libraryId: string, onSyncedChange: () => void,
   onInitialCloudIds?: (cloudIds: Set<string>) => void
 ): () => void {
   stopCloudBooksSubscription();
-  const booksPath = `libraries/${libraryId}/books`;
+  const version = generation;
+  const active = () => isCurrentSession() && version === generation && getVerifiedEmailLibraryId() === libraryId;
   const q = query(collection(db, 'libraries', libraryId, 'books'), where('ownerEmail', '==', libraryId));
-  let isFirstSnapshot = true;
-
-  activeBooksUnsubscribe = onSnapshot(
-    q,
-    async (snapshot) => {
-      const currentCloudIds = new Set<string>();
+  // Only compare successive server listings. A just-completed local upload may
+  // already be known while an earlier snapshot is still being processed.
+  let previousListing: Set<string> | undefined;
+  let pending = Promise.resolve();
+  const failed = () => {
+    if (active()) showToast('Không thể cập nhật thư viện từ Firebase. Hãy kiểm tra kết nối.');
+  };
+  unsubscribe = onSnapshot(q, { includeMetadataChanges: true }, snapshot => {
+    // Cache-only results and pending writes are not authoritative deletion events.
+    if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
+    pending = pending.then(async () => {
+      if (!active()) return;
+      const ids = new Set(snapshot.docs.map(d => d.id));
       for (const d of snapshot.docs) {
-        const meta = d.data() as any;
-        currentCloudIds.add(d.id);
-        const existingLocal = await loadBookById(meta.id || d.id);
-        const cloudAudioCount = meta.audioCount ?? 0;
-        const audioOutdated =
-          existingLocal &&
-          (existingLocal.audioTracks?.length || 0) !== cloudAudioCount &&
-          (meta.lastModified || 0) >= (existingLocal.lastModified || 0);
-
-        const mergedBook: Book = {
-          id: meta.id || d.id,
-          title: meta.title || 'Sách 3D',
-          category: meta.category || 'textbook',
-          color: meta.color || 'emerald',
-          totalPages: meta.totalPages || 0,
-          coverImage: meta.coverImage || '',
-          pages: existingLocal?.pages?.length ? existingLocal.pages : meta.coverImage ? [meta.coverImage] : [],
-          audioTracks: audioOutdated
-            ? new Array(cloudAudioCount).fill({ id: '', name: '', url: '' })
-            : existingLocal?.audioTracks?.length
-            ? existingLocal.audioTracks
-            : new Array(cloudAudioCount).fill({ id: '', name: '', url: '' }),
-          videoUrl: meta.videoUrl || '',
-          createdAt: meta.bookCreatedAt || new Date().toISOString(),
-          lastModified: meta.lastModified || Date.now()
-        };
-        await saveBookToDB(mergedBook);
+        const meta = d.data();
+        if (!active()) return;
+        if (meta.syncStatus !== 'synced') continue;
+        await storeCloudSummary({
+          id: d.id, title: meta.title, category: meta.category, color: meta.color,
+          totalPages: meta.totalPages, coverImage: meta.coverImage, pages: [],
+          audioTracks: new Array(meta.audioCount || 0), videoUrl: meta.videoUrl,
+          createdAt: meta.bookCreatedAt, lastModified: meta.lastModified, cloudRevision: meta.lastModified
+        });
       }
-
-      for (const prevId of Array.from(knownCloudIds)) {
-        if (!currentCloudIds.has(prevId)) {
-          await deleteBookFromDB(prevId);
-        }
+      for (const id of previousListing || []) {
+        if (!active()) return;
+        if (!ids.has(id)) await changeStoredBook(id, current =>
+          current?.cloudRevision !== undefined && current.lastModified === current.cloudRevision ? null : undefined
+        );
       }
+      const books = await loadAllBooksFromDB(false);
+      if (!active()) return;
       knownCloudIds.clear();
-      currentCloudIds.forEach((id) => knownCloudIds.add(id));
-
-      const refreshed = await loadAllBooksFromDB(false);
-      appState.set('allBooks', refreshed);
-      updateCloudSyncStatus({
-        cloudBookCount: currentCloudIds.size,
-        lastSyncedAt: new Date().toLocaleTimeString('vi-VN')
-      });
+      ids.forEach(id => knownCloudIds.add(id));
+      appState.set('allBooks', books);
+      updateCloudSyncStatus({ cloudBookCount: ids.size, lastSyncedAt: new Date().toLocaleTimeString('vi-VN') });
       onSyncedChange();
-
-      if (isFirstSnapshot) {
-        isFirstSnapshot = false;
-        onInitialCloudIds?.(currentCloudIds);
-      }
-    },
-    (error) => {
-      handleFirestoreError(error, OperationType.LIST, booksPath);
-    }
-  );
-
-  return activeBooksUnsubscribe;
+      if (!previousListing) onInitialCloudIds?.(new Set(ids));
+      previousListing = ids;
+    }).catch(failed);
+  }, failed);
+  return stopCloudBooksSubscription;
 }

@@ -31,7 +31,19 @@ export async function signInWithEmail(
   return result.user;
 }
 
-export async function registerWithEmail(
+let registration: Promise<User> | null = null;
+
+export async function waitForRegistration(): Promise<void> {
+  await registration?.catch(() => undefined);
+}
+
+export async function registerWithEmail(email: string, password: string, displayName?: string): Promise<User> {
+  registration = createAccount(email, password, displayName);
+  try { return await registration; }
+  finally { registration = null; }
+}
+
+async function createAccount(
   email: string,
   password: string,
   displayName?: string

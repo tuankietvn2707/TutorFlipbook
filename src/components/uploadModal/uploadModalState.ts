@@ -1,3 +1,4 @@
+import { refreshLucideIcons } from '../../utils/icons';
 import { AudioTrack } from '../../types';
 import { showToast } from '../../utils/toast';
 import { readFileAsAudioDataURL, detectAudioFormatLabel } from '../../utils/audioHelper';
@@ -21,6 +22,8 @@ export function removeUploadedAudioTrack(idx: number): void {
 
 export function resetUploadForm(): void {
   selectedPdfFile = null;
+  const category = document.getElementById('select-book-category') as HTMLSelectElement;
+  if (category) category.value = 'textbook';
   uploadedAudioTracks = [];
   const fileInput = document.getElementById('file-pdf-input') as HTMLInputElement;
   if (fileInput) fileInput.value = '';
@@ -60,9 +63,7 @@ export function updateUploadedTracksList(): void {
     )
     .join('');
 
-  if (window.lucide) {
-    window.lucide.createIcons();
-  }
+  refreshLucideIcons();
 }
 
 export function handleSelectedPdf(file: File): void {
@@ -84,6 +85,7 @@ export function handleSelectedPdf(file: File): void {
 }
 
 export async function handleBatchAudios(files: File[]): Promise<void> {
+  const target = uploadedAudioTracks;
   showToast(`⏳ Đang xử lý ${files.length} tệp âm thanh (WAV/MP3)...`);
   for (const file of files) {
     const format = detectAudioFormatLabel(file.name);
@@ -99,7 +101,7 @@ export async function handleBatchAudios(files: File[]): Promise<void> {
 
     try {
       const dataUrl = await readFileAsAudioDataURL(file);
-      uploadedAudioTracks.push({
+      target.push({
         id: 'track_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
         name: file.name.replace(/\.[^/.]+$/, ''),
         url: dataUrl,
@@ -109,16 +111,17 @@ export async function handleBatchAudios(files: File[]): Promise<void> {
       });
     } catch {
       const url = URL.createObjectURL(file);
-      uploadedAudioTracks.push({
+      target.push({
         id: 'track_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
         name: file.name.replace(/\.[^/.]+$/, ''),
         url,
-        blob: wavBlob,
+        blob: wavBlob || file,
         size: file.size,
         fileType: format
       });
     }
   }
+  if (target !== uploadedAudioTracks) return;
   updateUploadedTracksList();
   showToast(`🎉 Đã thêm thành công ${files.length} bài nghe Audio!`);
 }

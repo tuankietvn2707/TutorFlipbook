@@ -2,7 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
-  getDocs,
+  getDocsFromServer,
   query,
   serverTimestamp,
   setDoc,
@@ -22,48 +22,39 @@ import { deleteTrackChunksFromCloud } from './firebaseAudioDelete';
 
 const AUDIO_CHUNK_BATCH_LIMIT = 4;
 
+export async function checkCloudTracks(
+  libraryId: string, bookId: string, tracks: AudioTrack[], deleted: string[] = []
+): Promise<Set<string>> {
+  const col = collection(db, 'libraries', libraryId, 'books', bookId, 'audioTracks');
+  const snap = await withTimeout(getDocsFromServer(query(col,
+    where('ownerEmail', '==', libraryId), where('bookId', '==', bookId))), 25000);
+  const desired = new Set(tracks.map(track => track.id));
+  if (snap.docs.some(d => !desired.has(d.id) && !deleted.includes(d.id))) {
+    throw new Error('Có bài nghe chưa được tải về. Đã hủy ghi đè danh sách.');
+  }
+  return new Set(snap.docs.map(d => d.id));
+}
+
 export async function uploadBookAudioToCloud(
   libraryId: string,
   uid: string,
   bookId: string,
   tracks: AudioTrack[],
   onProgress?: (done: number, total: number) => void,
-  isNewBook: boolean = false
+  isNewBook: boolean = false,
+  deletedTrackIds: string[] = [],
+  existingIds?: Set<string>,
+  retry = false
 ): Promise<void> {
   const tracksPath = `libraries/${libraryId}/books/${bookId}/audioTracks`;
   const tracksCol = collection(db, 'libraries', libraryId, 'books', bookId, 'audioTracks');
 
-  let existingTrackIds = new Set<string>();
-  if (!isNewBook) {
-    try {
-      const snap = await withTimeout(
-        getDocs(query(tracksCol, where('ownerEmail', '==', libraryId), where('bookId', '==', bookId))),
-        25000,
-        'Kiểm tra danh sách Audio quá thời gian chờ.'
-      );
-      existingTrackIds = new Set(snap.docs.map((d) => d.id));
-    } catch (err) {
-      handleFirestoreError(err, OperationType.LIST, tracksPath);
-    }
-  }
-
-  const normalized = tracks.map((t, index) => ({
-    track: t,
-    trackId: sanitizeFirestoreId(t.id),
-    sortOrder: index
+  const existingTrackIds = isNewBook ? new Set<string>() :
+    existingIds || await checkCloudTracks(libraryId, bookId, tracks, deletedTrackIds);
+  const normalized = tracks.map((track, sortOrder) => ({
+    track, trackId: sanitizeFirestoreId(track.id), sortOrder
   }));
-  const desiredIds = new Set(normalized.map((item) => item.trackId));
-
-  for (const staleId of existingTrackIds) {
-    if (!desiredIds.has(staleId)) {
-      await deleteTrackChunksFromCloud(libraryId, bookId, staleId);
-      try {
-        await withTimeout(deleteDoc(doc(tracksCol, staleId)), 20000);
-      } catch (err) {
-        handleFirestoreError(err, OperationType.DELETE, `${tracksPath}/${staleId}`);
-      }
-    }
-  }
+  const removed = [...existingTrackIds].filter(id => deletedTrackIds.includes(id) && !tracks.some(t => t.id === id));
 
   onProgress?.(0, normalized.length);
 
@@ -71,7 +62,14 @@ export async function uploadBookAudioToCloud(
     const { track, trackId, sortOrder } = normalized[idx];
     const trackPath = `${tracksPath}/${trackId}`;
     const trackRef = doc(tracksCol, trackId);
+    // Track IDs are immutable. Adding/sorting another track must not rewrite old audio bytes.
+    if (existingTrackIds.has(trackId) && !retry) {
+      await withTimeout(updateDoc(trackRef, {sortOrder, updatedAt: serverTimestamp()}), 25000);
+      onProgress?.(idx + 1, normalized.length);
+      continue;
+    }
     const payload = await serializeAudioTrackPayload(track);
+    if (!payload.dataString && !payload.externalUrl) throw new Error('Bài nghe không có nội dung.');
     const chunks = payload.dataString ? splitStringIntoChunks(payload.dataString) : [];
 
     const metaFields = {
@@ -111,6 +109,12 @@ export async function uploadBookAudioToCloud(
     await uploadSingleTrackChunks(libraryId, uid, bookId, trackId, chunks, !isExistingTrack);
     onProgress?.(idx + 1, normalized.length);
   }
+
+  // Only explicit removals, after all desired audio was successfully uploaded.
+  for (const id of removed) {
+    await deleteTrackChunksFromCloud(libraryId, bookId, id);
+    await withTimeout(deleteDoc(doc(tracksCol, id)), 20000);
+  }
 }
 
 async function uploadSingleTrackChunks(
@@ -137,7 +141,7 @@ async function uploadSingleTrackChunks(
   let existingChunkIds = new Set<string>();
   if (!isNewTrack) {
     const existingChunkSnap = await withTimeout(
-      getDocs(
+      getDocsFromServer(
         query(
           chunksCol,
           where('ownerEmail', '==', libraryId),

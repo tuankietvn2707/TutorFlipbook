@@ -1,12 +1,12 @@
+import { scopedNotesKey } from '../../services/librarySession';
 import { appState } from '../../state/appState';
 import { showToast } from '../../utils/toast';
 
-const NOTES_STORAGE_PREFIX = 'biblio_lesson_notes_';
 let noteFontSize = 14;
 
 function getNotesKey(): string {
   const bookId = appState.get('currentBook')?.id || 'default';
-  return `${NOTES_STORAGE_PREFIX}${bookId}`;
+  return scopedNotesKey(bookId);
 }
 
 export function syncNotesBoardForCurrentBook(): void {
