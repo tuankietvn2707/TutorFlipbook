@@ -58,11 +58,17 @@ export async function flushSmartNotesSave(snapshotReason?: SmartNoteVersion['rea
         {
           id: snapshot.noteId,
           bookId: snapshot.bookId,
+          sessionId: snapshot.sessionId,
+          visibility: snapshot.visibility,
           scope: snapshot.scope,
           pageNumber: snapshot.pageNumber,
           html: snapshot.html
         },
         snapshotReason
+      );
+
+      void import('../../services/firebase/studioSyncQueue').then(({ enqueueStudioSync }) =>
+        enqueueStudioSync({ kind: 'note', id: saved.id, bookId: saved.bookId })
       );
 
       if (

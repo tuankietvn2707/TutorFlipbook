@@ -41,6 +41,11 @@ export function setupSessionCrudListeners(): void {
       const existing = smartNotesState.students.find(s => s.name.toLowerCase() === stuName.toLowerCase());
       const stu = existing || (await saveStudent(stuName));
       stuId = stu.id;
+      if (!existing) {
+        void import('../../services/firebase/firebaseStudioMetaSync').then(({ syncStudentToCloud }) =>
+          syncStudentToCloud(stu).catch(() => {})
+        );
+      }
     }
     const created = await createLessonSession({
       bookId,
@@ -49,6 +54,9 @@ export function setupSessionCrudListeners(): void {
       title: quick ? undefined : titleInput?.value.trim(),
       isQuickSession: quick
     });
+    void import('../../services/firebase/firebaseStudioMetaSync').then(({ syncSessionToCloud }) =>
+      syncSessionToCloud(created).catch(() => {})
+    );
     smartNotesState.activeSession = created;
     if (stuInput) stuInput.value = '';
     if (titleInput) titleInput.value = '';

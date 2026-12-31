@@ -1,24 +1,8 @@
-import {
-  deleteCustomTemplate,
-  listCustomTemplates,
-  saveCustomTemplate
-} from '../../services/notes/notesDbService';
+import { deleteCustomTemplate, listCustomTemplates, saveCustomTemplate } from '../../services/notes/notesDbService';
 import { escapeHtml, htmlToPlainText, plainTextToSafeHtml } from '../../services/notes/notesSanitizer';
 import { showToast } from '../../utils/toast';
-import {
-  execEditorCommand,
-  getEditorEl,
-  insertChecklistAtCaret,
-  insertHtmlAtCaret,
-  insertSimpleTableAtCaret,
-  insertTextAtCaret
-} from './smartNotesEditor';
-import {
-  applySmartNotesLayout,
-  applySmartNotesTypography,
-  setNotesViewMode,
-  toggleNotesDockSide
-} from './smartNotesLayout';
+import { execEditorCommand, getEditorEl, insertChecklistAtCaret, insertHtmlAtCaret, insertSimpleTableAtCaret, insertTextAtCaret } from './smartNotesEditor';
+import { applySmartNotesLayout, applySmartNotesTypography, setNotesViewMode, toggleNotesDockSide } from './smartNotesLayout';
 import { flushSmartNotesSave, restoreLatestNoteVersion } from './smartNotesPersistence';
 import { handleAudioTimestampClick, insertCurrentAudioTimestampIntoNotes } from './smartNotesAudioTs';
 import { smartNotesState } from './smartNotesState';
@@ -186,5 +170,27 @@ export function setupSmartNotesToolbarListeners(): void {
   });
   editor.addEventListener('click', (e) => {
     handleAudioTimestampClick(e.target as HTMLElement);
+  });
+
+  document.getElementById('sn-btn-cloud-sync')?.addEventListener('click', async () => {
+    await flushSmartNotesSave();
+    const { flushStudioSyncQueue, pullAllStudioDataForBook } = await import('../../services/firebase/studioSyncQueue');
+    const st = await flushStudioSyncQueue();
+    await pullAllStudioDataForBook(smartNotesState.activeBookId, smartNotesState.activeSession?.id);
+    if (st === 'synced') showToast('☁️ Đã đồng bộ ghi chú & chú thích lên Cloud!');
+    else if (st === 'offline') showToast('📡 Đang ngoại tuyến — sẽ tự đồng bộ khi có mạng');
+    else if (st === 'conflict') showToast('⚠️ Có xung đột cần xử lý trên Cloud');
+  });
+
+  void import('../../services/firebase/studioSyncQueue').then(({ subscribeStudioSyncStatus }) => {
+    subscribeStudioSyncStatus((st, detail) => {
+      const badge = document.getElementById('sn-save-status');
+      if (!badge) return;
+      if (st === 'syncing') { badge.textContent = 'Đang đồng bộ...'; badge.className = 'text-[11px] font-semibold text-blue-600 truncate'; }
+      else if (st === 'synced') { badge.textContent = '✓ Đã đồng bộ'; badge.className = 'text-[11px] font-semibold text-blue-600 truncate'; }
+      else if (st === 'offline') { badge.textContent = '● Đang ngoại tuyến'; badge.className = 'text-[11px] font-semibold text-amber-600 truncate'; }
+      else if (st === 'conflict') { badge.textContent = '⚠ Có xung đột cần xử lý'; badge.className = 'text-[11px] font-bold text-amber-700 truncate'; }
+      else if (st === 'error') { badge.textContent = `⚠ ${detail || 'Đồng bộ thất bại'}`; badge.className = 'text-[11px] font-bold text-red-600 truncate'; }
+    });
   });
 }

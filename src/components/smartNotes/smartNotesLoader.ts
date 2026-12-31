@@ -73,6 +73,11 @@ export async function loadActiveScopedNote(): Promise<void> {
       };
       syncStudentViewNotes();
     }
+
+    const pageIdx = Math.max(0, (appState.get('currentPage') || 1) - 1);
+    void import('../../services/annotationService').then(({ switchAnnotationContext }) =>
+      switchAnnotationContext(bookId, smartNotesState.activeSession!.id, pageIdx)
+    );
   } catch (err: any) {
     if (myLoadGen !== smartNotesState.loadGeneration) return;
     setSaveStatusBadge('error', err?.message || 'Không thể tải ghi chú');
@@ -91,4 +96,10 @@ export async function loadSmartNoteForBook(bookId: string): Promise<void> {
   updateSpreadPagePicker();
   await loadActiveScopedNote();
   syncStudentViewPage();
+
+  const sesId = smartNotesState.activeSession?.id;
+  const pageIdx = Math.max(0, (appState.get('currentPage') || 1) - 1);
+  void import('../../services/firebase/studioSyncQueue').then(({ pullAllStudioDataForBook }) =>
+    pullAllStudioDataForBook(bookId, sesId, pageIdx)
+  );
 }
