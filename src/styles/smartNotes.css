@@ -1,0 +1,189 @@
+/* Smart Notes Studio Layout & Editor Styling */
+#reader-workspace {
+  display: flex;
+  flex: 1 1 0%;
+  min-height: 0;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+#reader-workspace.sn-split-left {
+  flex-direction: row-reverse;
+}
+
+#reader-workspace.sn-split-right {
+  flex-direction: row;
+}
+
+#reader-workspace.sn-whiteboard-active #reader-stage {
+  display: none !important;
+}
+
+#reader-workspace.sn-whiteboard-active #widget-teaching-notes {
+  position: relative;
+  width: 100% !important;
+  height: 100% !important;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.sn-panel[data-mode="split"] {
+  position: relative;
+  height: 100%;
+  min-width: 280px;
+  max-width: 48%;
+  border-left: 1px solid #E2E8F0;
+  z-index: 35;
+  flex-shrink: 0;
+}
+
+#reader-workspace.sn-split-left .sn-panel[data-mode="split"] {
+  border-left: none;
+  border-right: 1px solid #E2E8F0;
+}
+
+.sn-panel[data-mode="floating"] {
+  position: fixed;
+  z-index: 50;
+  border: 1px solid #CBD5E1;
+  border-radius: 16px;
+  box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.28);
+}
+
+.sn-panel[data-mode="floating"] #sn-panel-header {
+  cursor: move;
+}
+
+.sn-split-resizer {
+  width: 6px;
+  cursor: col-resize;
+  background: transparent;
+  transition: background-color 0.15s ease;
+  flex-shrink: 0;
+  z-index: 36;
+}
+
+.sn-split-resizer:hover {
+  background: rgba(37, 99, 235, 0.28);
+}
+
+.sn-floating-resizer {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 50%, #94A3B8 50%, #94A3B8 65%, transparent 65%, transparent 78%, #94A3B8 78%);
+  border-bottom-right-radius: 12px;
+}
+
+.sn-tb-btn {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #334155;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.sn-tb-btn:hover {
+  background: #F1F5F9;
+  color: #0F172A;
+}
+
+/* Rich Editor Typography & IPA Clarity */
+.sn-editor {
+  font-family: 'Inter', 'Be Vietnam Pro', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  word-break: break-word;
+}
+
+.sn-editor:empty::before {
+  content: attr(data-placeholder);
+  color: #94A3B8;
+  pointer-events: none;
+}
+
+.sn-editor h1, .sn-editor h2, .sn-editor h3 {
+  font-weight: 700;
+  color: #172033;
+  margin: 0.4em 0 0.2em;
+}
+
+.sn-editor h3 {
+  font-size: 1.18em;
+}
+
+.sn-editor ul { list-style: disc; padding-left: 1.35em; margin: 0.25em 0; }
+.sn-editor ol { list-style: decimal; padding-left: 1.35em; margin: 0.25em 0; }
+
+.sn-tpl-card {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-left: 3px solid #2563EB;
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin: 6px 0;
+}
+
+.sn-tpl-title {
+  font-size: 0.78em;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+
+.sn-field {
+  background: rgba(37, 99, 235, 0.06);
+  border-radius: 4px;
+  padding: 0 3px;
+}
+
+.sn-optional {
+  margin-top: 4px;
+  font-size: 0.94em;
+}
+
+.sn-optional-toggle {
+  cursor: pointer;
+  color: #64748B;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+.sn-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 2px 0;
+}
+
+.sn-checkbox {
+  margin-top: 0.32em;
+  accent-color: #2563EB;
+  cursor: pointer;
+}
+
+.sn-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0;
+  font-size: 0.94em;
+}
+
+.sn-table th, .sn-table td {
+  border: 1px solid #CBD5E1;
+  padding: 5px 8px;
+  text-align: left;
+}
+
+.sn-table th {
+  background: #F1F5F9;
+  font-weight: 700;
+}

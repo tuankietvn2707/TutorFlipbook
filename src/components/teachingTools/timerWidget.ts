@@ -1,5 +1,6 @@
 import { showToast } from '../../utils/toast';
 import { refreshLucideIcons } from '../../utils/icons';
+import { broadcastToStudentView, buildTimerUpdatePayload, isStudentViewOpen } from '../../services/lessons/studentViewChannel';
 
 let durationSecs = 300;
 let remainingSecs = 300;
@@ -40,9 +41,11 @@ function updateTimerUI(): void {
   const display = document.getElementById('teaching-timer-display');
   const bar = document.getElementById('teaching-timer-bar');
   const toggleBtn = document.getElementById('btn-timer-toggle');
+  const panel = document.getElementById('widget-teaching-timer');
+  const formatted = formatMMSS(remainingSecs);
 
   if (display) {
-    display.innerText = formatMMSS(remainingSecs);
+    display.innerText = formatted;
     display.classList.toggle('text-rose-600', remainingSecs <= 10 && remainingSecs > 0);
     display.classList.toggle('text-slate-900', remainingSecs > 10 || remainingSecs === 0);
   }
@@ -55,6 +58,10 @@ function updateTimerUI(): void {
       ? '<i data-lucide="pause" class="w-3.5 h-3.5"></i><span>Tạm dừng</span>'
       : '<i data-lucide="play" class="w-3.5 h-3.5"></i><span>Bắt đầu</span>';
     refreshLucideIcons();
+  }
+  if (isStudentViewOpen()) {
+    const visible = Boolean(panel && !panel.classList.contains('hidden'));
+    broadcastToStudentView(buildTimerUpdatePayload(visible ? formatted : null));
   }
 }
 
@@ -123,11 +130,13 @@ export function renderTimerWidgetHtml(): string {
       </div>
     </div>
 
-    <div class="grid grid-cols-4 gap-1.5">
-      <button type="button" data-timer-min="1" class="btn-timer-preset py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer">1p</button>
-      <button type="button" data-timer-min="3" class="btn-timer-preset py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer">3p</button>
-      <button type="button" data-timer-min="5" class="btn-timer-preset py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer">5p</button>
-      <button type="button" data-timer-min="10" class="btn-timer-preset py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer">10p</button>
+    <div class="grid grid-cols-6 gap-1">
+      <button type="button" data-timer-sec="30" class="btn-timer-preset py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer">30s</button>
+      <button type="button" data-timer-sec="60" class="btn-timer-preset py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer">1p</button>
+      <button type="button" data-timer-sec="120" class="btn-timer-preset py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer">2p</button>
+      <button type="button" data-timer-sec="180" class="btn-timer-preset py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer">3p</button>
+      <button type="button" data-timer-sec="300" class="btn-timer-preset py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer">5p</button>
+      <button type="button" data-timer-sec="600" class="btn-timer-preset py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold cursor-pointer">10p</button>
     </div>
 
     <div class="flex items-center gap-1.5">
@@ -170,10 +179,10 @@ export function setupTimerWidgetListeners(): void {
   });
   document.querySelectorAll('.btn-timer-preset').forEach(btn => {
     btn.addEventListener('click', () => {
-      const mins = Number(btn.getAttribute('data-timer-min')) || 5;
+      const secs = Number(btn.getAttribute('data-timer-sec')) || 300;
       stopInterval();
-      durationSecs = mins * 60;
-      remainingSecs = durationSecs;
+      durationSecs = secs;
+      remainingSecs = secs;
       updateTimerUI();
     });
   });

@@ -19,8 +19,17 @@ import {
   playPrevTrack,
   toggleMediaDockVisibility
 } from '../components/MediaDock';
+import { openSmartNotesInMode, toggleNotesWidget } from '../components/teachingTools/notesBoardWidget';
 import { showReaderView } from './viewRouter';
 import { handleToolToggleKey, handleModalAndEscapeKey } from './shortcutActions';
+
+export function isEditableEventTarget(target: EventTarget | null): boolean {
+  if (!target || !(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (target.isContentEditable) return true;
+  return Boolean(target.closest('[contenteditable="true"], [contenteditable=""]'));
+}
 
 function ensureReaderView(): boolean {
   const readerContainer = document.getElementById('view-reader-container');
@@ -42,16 +51,31 @@ function ensureReaderView(): boolean {
 
 export function createGlobalKeyDownHandler(): (e: KeyboardEvent) => void {
   return (e: KeyboardEvent) => {
-    const target = e.target as HTMLElement;
-    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
-      if (e.key === 'Escape' || e.code === 'Escape') target.blur();
+    // Respect Vietnamese IME (Telex/VNI/macOS) composition and already-handled events
+    if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+
+    // Never intercept typing, Space, Delete/Backspace, or editor shortcuts inside inputs/editor
+    if (isEditableEventTarget(e.target)) {
+      if (e.key === 'Escape' || e.code === 'Escape') {
+        (e.target as HTMLElement).blur();
+      }
       return;
     }
 
+    // Never hijack OS / browser modifier shortcuts (Cmd/Ctrl/Alt)
     if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     const key = (e.key || '').toLowerCase();
     const code = e.code || '';
+
+    if (key === 'n' || code === 'KeyN') {
+      if (ensureReaderView()) { e.preventDefault(); toggleNotesWidget(); }
+      return;
+    }
+    if (key === 'w' || code === 'KeyW') {
+      if (ensureReaderView()) { e.preventDefault(); openSmartNotesInMode('whiteboard'); }
+      return;
+    }
 
     if (key === 'arrowright' || key === 'pagedown' || key === 'j' || code === 'ArrowRight' || code === 'PageDown' || code === 'KeyJ') {
       if (ensureReaderView()) { e.preventDefault(); flipNextPage(); }
@@ -82,11 +106,11 @@ export function createGlobalKeyDownHandler(): (e: KeyboardEvent) => void {
       if (ensureReaderView()) { e.preventDefault(); resetReaderZoom(); }
       return;
     }
-    if (key === 'h' || code === 'KeyH') {
+    if (key === 'v' || code === 'KeyV') {
       if (ensureReaderView()) {
         e.preventDefault();
         const active = togglePanTool();
-        showToast(active ? '✋ Đã bật Bàn tay kéo trang [H]' : 'Đã tắt Bàn tay kéo trang');
+        showToast(active ? '✋ Đã bật Bàn tay kéo trang [V]' : 'Đã tắt Bàn tay kéo trang');
       }
       return;
     }
@@ -111,7 +135,7 @@ export function createGlobalKeyDownHandler(): (e: KeyboardEvent) => void {
       return;
     }
 
-    if (key === 'c' || key === 'delete' || code === 'KeyC' || code === 'Delete' || code === 'Backspace') {
+    if (key === 'c' || code === 'KeyC') {
       if (ensureReaderView()) {
         e.preventDefault();
         clearAllAnnotations();

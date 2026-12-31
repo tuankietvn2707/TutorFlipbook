@@ -2,6 +2,7 @@ import { openAndStartTimer, toggleTimerWidget, setupTimerWidgetListeners } from 
 import { toggleNotesWidget, setupNotesBoardListeners } from './notesBoardWidget';
 import { toggleScoreboardWidget, setupScoreboardListeners } from './scoreboardWidget';
 import { toggleCurtainOverlay, setupCurtainListeners } from './curtainOverlay';
+import { setupWorkspacePresetListeners } from './workspacePresets';
 
 export {
   openAndStartTimer,
@@ -16,4 +17,5 @@ export function setupTeachingToolsListeners(): void {
   setupNotesBoardListeners();
   setupScoreboardListeners();
   setupCurtainListeners();
+  setupWorkspacePresetListeners();
 }

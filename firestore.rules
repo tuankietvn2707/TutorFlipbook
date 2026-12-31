@@ -50,6 +50,25 @@ service cloud.firestore {
       return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
     }
 
+    function isValidStudioId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 180 && id.matches('^[a-zA-Z0-9_\\-:.]+$');
+    }
+
+    function isOptionalNullableString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isOptionalDeletedAt(data, key) {
+      return !(key in data)
+        || data[key] == null
+        || ((data[key] is int || data[key] is float) && data[key] >= 0)
+        || data[key] is timestamp;
+    }
+
     // --- Entity Validation Helpers ---
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'createdAt', 'updatedAt'])
@@ -233,6 +252,442 @@ service cloud.firestore {
         && data.data is string
         && data.data.size() >= 1
         && data.data.size() <= 700000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Assumed Data Model: Studio Subcollections under /libraries/{libraryId} ---
+    //
+    // Collection: /libraries/{libraryId}/studioSessions/{sessionId}
+    // Document ID: isValidStudioId (1..180, ^[a-zA-Z0-9_\-:.]+$)
+    // Fields:
+    //   - id: string (required, immutable, == sessionId, 1..180)
+    //   - ownerId: string (required, == request.auth.uid, 1..128)
+    //   - ownerEmail: string (required, immutable, == libraryId == request.auth.token.email.lower(), <= 320)
+    //   - bookId: string (required, 1..128)
+    //   - studentName: string (required, <= 160)
+    //   - title: string (required, 1..300)
+    //   - studentId: string | null (optional, <= 128)
+    //   - lastPage: int (optional, 0..5000)
+    //   - archived: bool (optional)
+    //   - isQuickSession: bool (optional)
+    //   - deletedAt: number | timestamp | null (optional, >= 0 if number)
+    //   - lastModified: int | float (required, >= 0)
+    //   - createdAt: timestamp (required, immutable, == request.time on create)
+    //   - updatedAt: timestamp (required, == request.time on create/update)
+    //
+    // Collection: /libraries/{libraryId}/studioNotes/{noteId}
+    // Document ID: isValidStudioId (1..180, ^[a-zA-Z0-9_\-:.]+$)
+    // Fields (Phase 7 chunked manifest):
+    //   - id: string (required, immutable, == noteId, 1..180)
+    //   - canonicalId: string (required, 1..512)
+    //   - ownerId: string (required, == request.auth.uid, 1..128)
+    //   - ownerEmail: string (required, immutable, == libraryId == request.auth.token.email.lower(), <= 320)
+    //   - bookId: string (required, 1..128)
+    //   - sessionId: string (required, 1..180)
+    //   - visibility: string (required, in ['teaching', 'private'])
+    //   - scope: string (required, in ['lesson', 'page'])
+    //   - pageNumber: int | null (optional, 1..5000 if int)
+    //   - revision: int (required, 1..1000000000)
+    //   - chunkCount: int (required, 1..500)
+    //   - totalBytes: int (required, 0..200000000)
+    //   - checksum: string (required, exact length 16)
+    //   - migratedFromLegacy: bool (optional)
+    //   - deletedAt: number | timestamp | null (optional, >= 0 if number)
+    //   - lastModified: int | float (required, >= 0)
+    //   - createdAt: timestamp (required, immutable, == request.time on create)
+    //   - updatedAt: timestamp (required, == request.time on create/update)
+    //
+    // Collection: /libraries/{libraryId}/studioNotes/{noteId}/chunks/{chunkId}
+    // Document ID: isValidStudioId (1..180, ^[a-zA-Z0-9_\-:.]+$)
+    // Fields:
+    //   - ownerId: string (required, == request.auth.uid, 1..128)
+    //   - ownerEmail: string (required, immutable, == libraryId == request.auth.token.email.lower(), <= 320)
+    //   - noteDocId: string (required, immutable, == noteId, 1..180)
+    //   - revision: int (required, 1..1000000000)
+    //   - chunkIndex: int (required, 0..499)
+    //   - data: string (required, <= 400000)
+    //   - createdAt: timestamp (required, immutable, == request.time on create)
+    //   - updatedAt: timestamp (required, == request.time on create/update)
+    //
+    // Collection: /libraries/{libraryId}/studioAnnotations/{annId}
+    // Document ID: isValidStudioId (1..180, ^[a-zA-Z0-9_\-:.]+$)
+    // Fields (Phase 7 chunked manifest):
+    //   - id: string (required, immutable, == annId, 1..180)
+    //   - canonicalId: string (required, 1..512)
+    //   - ownerId: string (required, == request.auth.uid, 1..128)
+    //   - ownerEmail: string (required, immutable, == libraryId == request.auth.token.email.lower(), <= 320)
+    //   - bookId: string (required, 1..128)
+    //   - sessionId: string (required, 1..180)
+    //   - pageIndex: int (required, 0..5000)
+    //   - revision: int (required, 1..1000000000)
+    //   - chunkCount: int (required, 1..500)
+    //   - totalBytes: int (required, 0..200000000)
+    //   - checksum: string (required, exact length 16)
+    //   - deletedAt: number | timestamp | null (optional, >= 0 if number)
+    //   - lastModified: int | float (required, >= 0)
+    //   - createdAt: timestamp (required, immutable, == request.time on create)
+    //   - updatedAt: timestamp (required, == request.time on create/update)
+    //
+    // Collection: /libraries/{libraryId}/studioAnnotations/{annId}/chunks/{chunkId}
+    // Document ID: isValidStudioId (1..180, ^[a-zA-Z0-9_\-:.]+$)
+    // Fields:
+    //   - ownerId: string (required, == request.auth.uid, 1..128)
+    //   - ownerEmail: string (required, immutable, == libraryId == request.auth.token.email.lower(), <= 320)
+    //   - annDocId: string (required, immutable, == annId, 1..180)
+    //   - revision: int (required, 1..1000000000)
+    //   - chunkIndex: int (required, 0..499)
+    //   - data: string (required, <= 400000)
+    //   - createdAt: timestamp (required, immutable, == request.time on create)
+    //   - updatedAt: timestamp (required, == request.time on create/update)
+    //
+    // Collection: /libraries/{libraryId}/studioStudents/{studentId}
+    // Document ID: isValidStudioId (1..180, ^[a-zA-Z0-9_\-:.]+$)
+    // Fields:
+    //   - id: string (required, immutable, == studentId, 1..180)
+    //   - ownerId: string (required, == request.auth.uid, 1..128)
+    //   - ownerEmail: string (required, immutable, == libraryId == request.auth.token.email.lower(), <= 320)
+    //   - name: string (required, 1..160)
+    //   - level: string | null (optional, <= 64)
+    //   - deletedAt: number | timestamp | null (optional, >= 0 if number)
+    //   - lastModified: int | float (required, >= 0)
+    //   - createdAt: timestamp (required, immutable, == request.time on create)
+    //   - updatedAt: timestamp (required, == request.time on create/update)
+    //
+    // Collection: /libraries/{libraryId}/studioTemplates/{tplId}
+    // Document ID: isValidStudioId (1..180, ^[a-zA-Z0-9_\-:.]+$)
+    // Fields:
+    //   - id: string (required, immutable, == tplId, 1..180)
+    //   - ownerId: string (required, == request.auth.uid, 1..128)
+    //   - ownerEmail: string (required, immutable, == libraryId == request.auth.token.email.lower(), <= 320)
+    //   - name: string (required, 1..160)
+    //   - slashCommand: string (required, 1..64)
+    //   - html: string (required, <= 100000)
+    //   - icon: string | null (optional, <= 64)
+    //   - deletedAt: number | timestamp | null (optional, >= 0 if number)
+    //   - lastModified: int | float (required, >= 0)
+    //   - createdAt: timestamp (required, immutable, == request.time on create)
+    //   - updatedAt: timestamp (required, == request.time on create/update)
+    //
+    // Collection: /libraries/{libraryId}/studioPrefs/{prefId}
+    // Document ID: isValidStudioId (1..180, ^[a-zA-Z0-9_\-:.]+$)
+    // Fields:
+    //   - id: string (required, immutable, == prefId, 1..180)
+    //   - ownerId: string (required, == request.auth.uid, 1..128)
+    //   - ownerEmail: string (required, immutable, == libraryId == request.auth.token.email.lower(), <= 320)
+    //   - prefsJson: string (required, <= 50000)
+    //   - lastModified: int | float (required, >= 0)
+    //   - createdAt: timestamp (required, immutable, == request.time on create)
+    //   - updatedAt: timestamp (required, == request.time on create/update)
+
+    function isValidStudioSession(data, libraryId, sessionId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'ownerEmail', 'bookId', 'studentName',
+          'title', 'createdAt', 'updatedAt', 'lastModified'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'ownerEmail', 'bookId', 'studentId', 'studentName',
+          'title', 'lastPage', 'archived', 'isQuickSession', 'deletedAt',
+          'lastModified', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string
+        && data.id.size() >= 1
+        && data.id.size() <= 180
+        && data.id == sessionId
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.ownerEmail is string
+        && data.ownerEmail.size() <= 320
+        && data.ownerEmail == libraryId
+        && data.ownerEmail == request.auth.token.email.lower()
+        && data.bookId is string
+        && data.bookId.size() >= 1
+        && data.bookId.size() <= 128
+        && isOptionalNullableString(data, 'studentId', 128)
+        && data.studentName is string
+        && data.studentName.size() <= 160
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 300
+        && (!('lastPage' in data) || (data.lastPage is int && data.lastPage >= 0 && data.lastPage <= 5000))
+        && isOptionalBool(data, 'archived')
+        && isOptionalBool(data, 'isQuickSession')
+        && isOptionalDeletedAt(data, 'deletedAt')
+        && (data.lastModified is int || data.lastModified is float)
+        && data.lastModified >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudioNote(data, libraryId, noteId) {
+      return data.keys().hasAll([
+          'id', 'canonicalId', 'ownerId', 'ownerEmail', 'bookId', 'sessionId',
+          'visibility', 'scope', 'revision', 'chunkCount', 'totalBytes',
+          'checksum', 'lastModified', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'canonicalId', 'ownerId', 'ownerEmail', 'bookId', 'sessionId',
+          'visibility', 'scope', 'pageNumber', 'revision', 'chunkCount',
+          'totalBytes', 'checksum', 'lastModified', 'deletedAt',
+          'migratedFromLegacy', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string
+        && data.id.size() >= 1
+        && data.id.size() <= 180
+        && data.id == noteId
+        && data.canonicalId is string
+        && data.canonicalId.size() >= 1
+        && data.canonicalId.size() <= 512
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.ownerEmail is string
+        && data.ownerEmail.size() <= 320
+        && data.ownerEmail == libraryId
+        && data.ownerEmail == request.auth.token.email.lower()
+        && data.bookId is string
+        && data.bookId.size() >= 1
+        && data.bookId.size() <= 128
+        && data.sessionId is string
+        && data.sessionId.size() >= 1
+        && data.sessionId.size() <= 180
+        && data.visibility is string
+        && data.visibility in ['teaching', 'private']
+        && data.scope is string
+        && data.scope in ['lesson', 'page']
+        && (!('pageNumber' in data) || data.pageNumber == null || (data.pageNumber is int && data.pageNumber >= 1 && data.pageNumber <= 5000))
+        && data.revision is int
+        && data.revision >= 1
+        && data.revision <= 1000000000
+        && data.chunkCount is int
+        && data.chunkCount >= 1
+        && data.chunkCount <= 500
+        && data.totalBytes is int
+        && data.totalBytes >= 0
+        && data.totalBytes <= 200000000
+        && data.checksum is string
+        && data.checksum.size() == 16
+        && isOptionalBool(data, 'migratedFromLegacy')
+        && isOptionalDeletedAt(data, 'deletedAt')
+        && (data.lastModified is int || data.lastModified is float)
+        && data.lastModified >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudioNoteChunk(data, libraryId, noteId) {
+      return data.keys().hasAll([
+          'ownerId', 'ownerEmail', 'noteDocId', 'revision',
+          'chunkIndex', 'data', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'ownerEmail', 'noteDocId', 'revision',
+          'chunkIndex', 'data', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.ownerEmail is string
+        && data.ownerEmail.size() <= 320
+        && data.ownerEmail == libraryId
+        && data.ownerEmail == request.auth.token.email.lower()
+        && data.noteDocId is string
+        && data.noteDocId.size() >= 1
+        && data.noteDocId.size() <= 180
+        && data.noteDocId == noteId
+        && data.revision is int
+        && data.revision >= 1
+        && data.revision <= 1000000000
+        && data.chunkIndex is int
+        && data.chunkIndex >= 0
+        && data.chunkIndex < 500
+        && data.data is string
+        && data.data.size() <= 400000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudioAnnotation(data, libraryId, annId) {
+      return data.keys().hasAll([
+          'id', 'canonicalId', 'ownerId', 'ownerEmail', 'bookId', 'sessionId',
+          'pageIndex', 'revision', 'chunkCount', 'totalBytes', 'checksum',
+          'lastModified', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'canonicalId', 'ownerId', 'ownerEmail', 'bookId', 'sessionId',
+          'pageIndex', 'revision', 'chunkCount', 'totalBytes', 'checksum',
+          'lastModified', 'deletedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string
+        && data.id.size() >= 1
+        && data.id.size() <= 180
+        && data.id == annId
+        && data.canonicalId is string
+        && data.canonicalId.size() >= 1
+        && data.canonicalId.size() <= 512
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.ownerEmail is string
+        && data.ownerEmail.size() <= 320
+        && data.ownerEmail == libraryId
+        && data.ownerEmail == request.auth.token.email.lower()
+        && data.bookId is string
+        && data.bookId.size() >= 1
+        && data.bookId.size() <= 128
+        && data.sessionId is string
+        && data.sessionId.size() >= 1
+        && data.sessionId.size() <= 180
+        && data.pageIndex is int
+        && data.pageIndex >= 0
+        && data.pageIndex <= 5000
+        && data.revision is int
+        && data.revision >= 1
+        && data.revision <= 1000000000
+        && data.chunkCount is int
+        && data.chunkCount >= 1
+        && data.chunkCount <= 500
+        && data.totalBytes is int
+        && data.totalBytes >= 0
+        && data.totalBytes <= 200000000
+        && data.checksum is string
+        && data.checksum.size() == 16
+        && isOptionalDeletedAt(data, 'deletedAt')
+        && (data.lastModified is int || data.lastModified is float)
+        && data.lastModified >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudioAnnotationChunk(data, libraryId, annId) {
+      return data.keys().hasAll([
+          'ownerId', 'ownerEmail', 'annDocId', 'revision',
+          'chunkIndex', 'data', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'ownerEmail', 'annDocId', 'revision',
+          'chunkIndex', 'data', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.ownerEmail is string
+        && data.ownerEmail.size() <= 320
+        && data.ownerEmail == libraryId
+        && data.ownerEmail == request.auth.token.email.lower()
+        && data.annDocId is string
+        && data.annDocId.size() >= 1
+        && data.annDocId.size() <= 180
+        && data.annDocId == annId
+        && data.revision is int
+        && data.revision >= 1
+        && data.revision <= 1000000000
+        && data.chunkIndex is int
+        && data.chunkIndex >= 0
+        && data.chunkIndex < 500
+        && data.data is string
+        && data.data.size() <= 400000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudioStudent(data, libraryId, studentId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'ownerEmail', 'name', 'lastModified', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'ownerEmail', 'name', 'level', 'deletedAt',
+          'lastModified', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string
+        && data.id.size() >= 1
+        && data.id.size() <= 180
+        && data.id == studentId
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.ownerEmail is string
+        && data.ownerEmail.size() <= 320
+        && data.ownerEmail == libraryId
+        && data.ownerEmail == request.auth.token.email.lower()
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 160
+        && isOptionalNullableString(data, 'level', 64)
+        && isOptionalDeletedAt(data, 'deletedAt')
+        && (data.lastModified is int || data.lastModified is float)
+        && data.lastModified >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudioTemplate(data, libraryId, tplId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'ownerEmail', 'name', 'slashCommand', 'html',
+          'lastModified', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'ownerEmail', 'name', 'slashCommand', 'html',
+          'icon', 'deletedAt', 'lastModified', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string
+        && data.id.size() >= 1
+        && data.id.size() <= 180
+        && data.id == tplId
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.ownerEmail is string
+        && data.ownerEmail.size() <= 320
+        && data.ownerEmail == libraryId
+        && data.ownerEmail == request.auth.token.email.lower()
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 160
+        && data.slashCommand is string
+        && data.slashCommand.size() >= 1
+        && data.slashCommand.size() <= 64
+        && data.html is string
+        && data.html.size() <= 100000
+        && isOptionalNullableString(data, 'icon', 64)
+        && isOptionalDeletedAt(data, 'deletedAt')
+        && (data.lastModified is int || data.lastModified is float)
+        && data.lastModified >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudioPref(data, libraryId, prefId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'ownerEmail', 'prefsJson', 'lastModified', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'ownerEmail', 'prefsJson', 'lastModified', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string
+        && data.id.size() >= 1
+        && data.id.size() <= 180
+        && data.id == prefId
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.ownerEmail is string
+        && data.ownerEmail.size() <= 320
+        && data.ownerEmail == libraryId
+        && data.ownerEmail == request.auth.token.email.lower()
+        && data.prefsJson is string
+        && data.prefsJson.size() <= 50000
+        && (data.lastModified is int || data.lastModified is float)
+        && data.lastModified >= 0
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -547,6 +1002,256 @@ service cloud.firestore {
               && parentEmailTrackOwned(libraryId, bookId, trackId);
           }
         }
+      }
+
+      match /studioSessions/{sessionId} {
+        allow get: if isValidLibraryId(libraryId)
+          && isValidStudioId(sessionId)
+          && isVerifiedEmailOwner(libraryId);
+        allow list: if isValidLibraryId(libraryId)
+          && isVerifiedEmailOwner(libraryId)
+          && existing().ownerEmail == request.auth.token.email.lower();
+        allow create: if isValidLibraryId(libraryId)
+          && isValidStudioId(sessionId)
+          && isVerifiedEmailOwner(libraryId)
+          && isValidStudioSession(incoming(), libraryId, sessionId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidLibraryId(libraryId)
+          && isValidStudioId(sessionId)
+          && isVerifiedEmailOwner(libraryId)
+          && isValidStudioSession(incoming(), libraryId, sessionId)
+          && incoming().id == existing().id
+          && incoming().ownerEmail == existing().ownerEmail
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'ownerId', 'bookId', 'studentId', 'studentName', 'title',
+            'lastPage', 'archived', 'isQuickSession', 'deletedAt',
+            'lastModified', 'updatedAt'
+          ]);
+        allow delete: if isValidLibraryId(libraryId)
+          && isValidStudioId(sessionId)
+          && isVerifiedEmailOwner(libraryId);
+      }
+
+      match /studioNotes/{noteId} {
+        allow get: if isValidLibraryId(libraryId)
+          && isValidStudioId(noteId)
+          && isVerifiedEmailOwner(libraryId);
+        allow list: if isValidLibraryId(libraryId)
+          && isVerifiedEmailOwner(libraryId)
+          && existing().ownerEmail == request.auth.token.email.lower();
+        allow create: if isValidLibraryId(libraryId)
+          && isValidStudioId(noteId)
+          && isVerifiedEmailOwner(libraryId)
+          && isValidStudioNote(incoming(), libraryId, noteId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidLibraryId(libraryId)
+          && isValidStudioId(noteId)
+          && isVerifiedEmailOwner(libraryId)
+          && isValidStudioNote(incoming(), libraryId, noteId)
+          && incoming().id == existing().id
+          && incoming().ownerEmail == existing().ownerEmail
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'ownerId', 'canonicalId', 'bookId', 'sessionId', 'visibility',
+            'scope', 'pageNumber', 'revision', 'chunkCount', 'totalBytes',
+            'checksum', 'lastModified', 'deletedAt', 'migratedFromLegacy',
+            'updatedAt'
+          ]);
+        allow delete: if isValidLibraryId(libraryId)
+          && isValidStudioId(noteId)
+          && isVerifiedEmailOwner(libraryId);
+
+        match /chunks/{chunkId} {
+          allow get: if isValidLibraryId(libraryId)
+            && isValidStudioId(noteId)
+            && isValidStudioId(chunkId)
+            && isVerifiedEmailOwner(libraryId);
+          allow list: if isValidLibraryId(libraryId)
+            && isValidStudioId(noteId)
+            && isVerifiedEmailOwner(libraryId)
+            && existing().ownerEmail == request.auth.token.email.lower();
+          allow create: if isValidLibraryId(libraryId)
+            && isValidStudioId(noteId)
+            && isValidStudioId(chunkId)
+            && isVerifiedEmailOwner(libraryId)
+            && isValidStudioNoteChunk(incoming(), libraryId, noteId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time;
+          allow update: if isValidLibraryId(libraryId)
+            && isValidStudioId(noteId)
+            && isValidStudioId(chunkId)
+            && isVerifiedEmailOwner(libraryId)
+            && isValidStudioNoteChunk(incoming(), libraryId, noteId)
+            && incoming().ownerEmail == existing().ownerEmail
+            && incoming().noteDocId == existing().noteDocId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'ownerId', 'revision', 'chunkIndex', 'data', 'updatedAt'
+            ]);
+          allow delete: if isValidLibraryId(libraryId)
+            && isValidStudioId(noteId)
+            && isValidStudioId(chunkId)
+            && isVerifiedEmailOwner(libraryId);
+        }
+      }
+
+      match /studioAnnotations/{annId} {
+        allow get: if isValidLibraryId(libraryId)
+          && isValidStudioId(annId)
+          && isVerifiedEmailOwner(libraryId);
+        allow list: if isValidLibraryId(libraryId)
+          && isVerifiedEmailOwner(libraryId)
+          && existing().ownerEmail == request.auth.token.email.lower();
+        allow create: if isValidLibraryId(libraryId)
+          && isValidStudioId(annId)
+          && isVerifiedEmailOwner(libraryId)
+          && isValidStudioAnnotation(incoming(), libraryId, annId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidLibraryId(libraryId)
+          && isValidStudioId(annId)
+          && isVerifiedEmailOwner(libraryId)
+          && isValidStudioAnnotation(incoming(), libraryId, annId)
+          && incoming().id == existing().id
+          && incoming().ownerEmail == existing().ownerEmail
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'ownerId', 'canonicalId', 'bookId', 'sessionId', 'pageIndex',
+            'revision', 'chunkCount', 'totalBytes', 'checksum',
+            'lastModified', 'deletedAt', 'updatedAt'
+          ]);
+        allow delete: if isValidLibraryId(libraryId)
+          && isValidStudioId(annId)
+          && isVerifiedEmailOwner(libraryId);
+
+        match /chunks/{chunkId} {
+          allow get: if isValidLibraryId(libraryId)
+            && isValidStudioId(annId)
+            && isValidStudioId(chunkId)
+            && isVerifiedEmailOwner(libraryId);
+          allow list: if isValidLibraryId(libraryId)
+            && isValidStudioId(annId)
+            && isVerifiedEmailOwner(libraryId)
+            && existing().ownerEmail == request.auth.token.email.lower();
+          allow create: if isValidLibraryId(libraryId)
+            && isValidStudioId(annId)
+            && isValidStudioId(chunkId)
+            && isVerifiedEmailOwner(libraryId)
+            && isValidStudioAnnotationChunk(incoming(), libraryId, annId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time;
+          allow update: if isValidLibraryId(libraryId)
+            && isValidStudioId(annId)
+            && isValidStudioId(chunkId)
+            && isVerifiedEmailOwner(libraryId)
+            && isValidStudioAnnotationChunk(incoming(), libraryId, annId)
+            && incoming().ownerEmail == existing().ownerEmail
+            && incoming().annDocId == existing().annDocId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'ownerId', 'revision', 'chunkIndex', 'data', 'updatedAt'
+            ]);
+          allow delete: if isValidLibraryId(libraryId)
+            && isValidStudioId(annId)
+            && isValidStudioId(chunkId)
+            && isVerifiedEmailOwner(libraryId);
+        }
+      }
+
+      match /studioStudents/{studentId} {
+        allow get: if isValidLibraryId(libraryId)
+          && isValidStudioId(studentId)
+          && isVerifiedEmailOwner(libraryId);
+        allow list: if isValidLibraryId(libraryId)
+          && isVerifiedEmailOwner(libraryId)
+          && existing().ownerEmail == request.auth.token.email.lower();
+        allow create: if isValidLibraryId(libraryId)
+          && isValidStudioId(studentId)
+          && isVerifiedEmailOwner(libraryId)
+          && isValidStudioStudent(incoming(), libraryId, studentId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidLibraryId(libraryId)
+          && isValidStudioId(studentId)
+          && isVerifiedEmailOwner(libraryId)
+          && isValidStudioStudent(incoming(), libraryId, studentId)
+          && incoming().id == existing().id
+          && incoming().ownerEmail == existing().ownerEmail
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'ownerId', 'name', 'level', 'deletedAt', 'lastModified', 'updatedAt'
+          ]);
+        allow delete: if isValidLibraryId(libraryId)
+          && isValidStudioId(studentId)
+          && isVerifiedEmailOwner(libraryId);
+      }
+
+      match /studioTemplates/{tplId} {
+        allow get: if isValidLibraryId(libraryId)
+          && isValidStudioId(tplId)
+          && isVerifiedEmailOwner(libraryId);
+        allow list: if isValidLibraryId(libraryId)
+          && isVerifiedEmailOwner(libraryId)
+          && existing().ownerEmail == request.auth.token.email.lower();
+        allow create: if isValidLibraryId(libraryId)
+          && isValidStudioId(tplId)
+          && isVerifiedEmailOwner(libraryId)
+          && isValidStudioTemplate(incoming(), libraryId, tplId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidLibraryId(libraryId)
+          && isValidStudioId(tplId)
+          && isVerifiedEmailOwner(libraryId)
+          && isValidStudioTemplate(incoming(), libraryId, tplId)
+          && incoming().id == existing().id
+          && incoming().ownerEmail == existing().ownerEmail
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'ownerId', 'name', 'slashCommand', 'html', 'icon', 'deletedAt',
+            'lastModified', 'updatedAt'
+          ]);
+        allow delete: if isValidLibraryId(libraryId)
+          && isValidStudioId(tplId)
+          && isVerifiedEmailOwner(libraryId);
+      }
+
+      match /studioPrefs/{prefId} {
+        allow get: if isValidLibraryId(libraryId)
+          && isValidStudioId(prefId)
+          && isVerifiedEmailOwner(libraryId);
+        allow list: if isValidLibraryId(libraryId)
+          && isVerifiedEmailOwner(libraryId)
+          && existing().ownerEmail == request.auth.token.email.lower();
+        allow create: if isValidLibraryId(libraryId)
+          && isValidStudioId(prefId)
+          && isVerifiedEmailOwner(libraryId)
+          && isValidStudioPref(incoming(), libraryId, prefId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidLibraryId(libraryId)
+          && isValidStudioId(prefId)
+          && isVerifiedEmailOwner(libraryId)
+          && isValidStudioPref(incoming(), libraryId, prefId)
+          && incoming().id == existing().id
+          && incoming().ownerEmail == existing().ownerEmail
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'ownerId', 'prefsJson', 'lastModified', 'updatedAt'
+          ]);
+        allow delete: if isValidLibraryId(libraryId)
+          && isValidStudioId(prefId)
+          && isVerifiedEmailOwner(libraryId);
       }
     }
   }

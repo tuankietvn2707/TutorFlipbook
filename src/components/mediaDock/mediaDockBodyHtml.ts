@@ -75,8 +75,12 @@ export function renderMediaDockBodyHtml(): string {
               A-B
             </button>
 
-            <button type="button" id="btn-speed-cycle" class="h-8 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-sky-300 text-[11px] font-mono font-bold transition active:scale-95 cursor-pointer shrink-0 border border-white/10 whitespace-nowrap" title="Đổi tốc độ phát (0.75x - 2.0x)">
+            <button type="button" id="btn-speed-cycle" class="h-8 px-2 rounded-lg bg-white/10 hover:bg-white/20 text-sky-300 text-[11px] font-mono font-bold transition active:scale-95 cursor-pointer shrink-0 border border-white/10 whitespace-nowrap" title="Đổi tốc độ phát (0.5x - 2.0x)">
               1.0×
+            </button>
+
+            <button type="button" id="btn-audio-insert-ts" class="h-8 px-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 text-[11px] font-semibold transition active:scale-95 cursor-pointer shrink-0 border border-emerald-400/30 whitespace-nowrap" title="Chèn mốc thời gian bài nghe vào Smart Notes">
+              +Mốc
             </button>
           </div>
 

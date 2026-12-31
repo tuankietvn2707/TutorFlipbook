@@ -50,7 +50,7 @@ export function renderShortcutsCategoriesHtml(): string {
 
             <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/80">
               <span class="font-semibold text-slate-700">Bàn tay kéo trang</span>
-              <kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded text-[11px] font-mono font-bold text-slate-700">H</kbd>
+              <kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded text-[11px] font-mono font-bold text-slate-700">V</kbd>
             </div>
           </div>
         </div>
@@ -59,9 +59,19 @@ export function renderShortcutsCategoriesHtml(): string {
         <div class="space-y-2">
           <h4 class="font-bold text-xs uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
             <i data-lucide="pen-tool" class="w-3.5 h-3.5 text-rose-500"></i>
-            <span>Công Cụ Vẽ &amp; Hỗ Trợ Giảng Dạy</span>
+            <span>Công Cụ Vẽ, Ghi Chú &amp; Hỗ Trợ Giảng Dạy</span>
           </h4>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/80">
+              <span class="font-semibold text-slate-700">Mở / Đóng Bảng Ghi Chú</span>
+              <kbd class="px-2 py-0.5 bg-blue-50 border border-blue-200 rounded text-[11px] font-mono font-bold text-blue-700">N</kbd>
+            </div>
+
+            <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/80">
+              <span class="font-semibold text-slate-700">Bảng trắng (Whiteboard)</span>
+              <kbd class="px-2 py-0.5 bg-blue-50 border border-blue-200 rounded text-[11px] font-mono font-bold text-blue-700">W</kbd>
+            </div>
+
             <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/80">
               <span class="font-semibold text-slate-700">Con trỏ Laser đỏ</span>
               <kbd class="px-2 py-0.5 bg-red-50 border border-red-200 rounded text-[11px] font-mono font-bold text-red-600">L</kbd>
@@ -81,7 +91,7 @@ export function renderShortcutsCategoriesHtml(): string {
               <span class="font-semibold text-slate-700">Bút vẽ / Dạ quang / Tẩy</span>
               <div class="flex items-center gap-1">
                 <kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded text-[11px] font-mono font-bold text-slate-700">P</kbd>
-                <kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded text-[11px] font-mono font-bold text-slate-700">M</kbd>
+                <kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded text-[11px] font-mono font-bold text-slate-700">H</kbd>
                 <kbd class="px-2 py-0.5 bg-white border border-slate-300 rounded text-[11px] font-mono font-bold text-slate-700">E</kbd>
               </div>
             </div>

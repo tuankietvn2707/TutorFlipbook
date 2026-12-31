@@ -19,10 +19,17 @@ export function handleToolToggleKey(key: string, code: string): boolean {
     return true;
   }
 
-  if (key === 'm' || key === '2' || code === 'KeyM' || code === 'Digit2' || code === 'Numpad2') {
+  if (key === 'h' || key === 'm' || key === '2' || code === 'KeyH' || code === 'KeyM' || code === 'Digit2' || code === 'Numpad2') {
     const state = getAnnotationState();
     setDrawingTool(state.currentDrawingTool === 'highlighter' ? 'none' : 'highlighter');
-    showToast(state.currentDrawingTool === 'highlighter' ? 'Đã tắt Bút dạ quang' : '🖍️ Đã chọn Bút dạ quang [M]');
+    showToast(state.currentDrawingTool === 'highlighter' ? 'Đã tắt Bút dạ quang' : '🖍️ Đã chọn Bút dạ quang [H]');
+    return true;
+  }
+
+  if (key === 't' || code === 'KeyT') {
+    const state = getAnnotationState();
+    setDrawingTool(state.currentDrawingTool === 'text' ? 'none' : 'text');
+    showToast(state.currentDrawingTool === 'text' ? 'Đã tắt Text Box' : '🔤 Bấm lên trang PDF để tạo Text Box [T]');
     return true;
   }
 
@@ -48,7 +55,7 @@ export function handleToolToggleKey(key: string, code: string): boolean {
 }
 
 export function handleModalAndEscapeKey(key: string, code: string, ensureReaderView: () => boolean): boolean {
-  if (key === 'g' || key === 't' || code === 'KeyG' || code === 'KeyT') {
+  if (key === 'g' || code === 'KeyG') {
     if (ensureReaderView()) {
       const modal = document.getElementById('modal-thumbnails');
       if (modal && !modal.classList.contains('hidden')) closeThumbnailsModal();
@@ -82,10 +89,11 @@ export function handleModalAndEscapeKey(key: string, code: string, ensureReaderV
     if (state.currentDrawingTool !== 'none') {
       setDrawingTool('none');
       showToast('Đã tắt công cụ vẽ');
+      return true;
     }
-    if (state.isLaserActive) toggleLaser();
-    if (state.isSpotlightActive) toggleSpotlight();
-    if (appState.get('isTeachingMode')) toggleFullscreenTeachingMode();
+    if (state.isLaserActive) { toggleLaser(); return true; }
+    if (state.isSpotlightActive) { toggleSpotlight(); return true; }
+    if (appState.get('isTeachingMode')) { toggleFullscreenTeachingMode(); return true; }
     return true;
   }
 

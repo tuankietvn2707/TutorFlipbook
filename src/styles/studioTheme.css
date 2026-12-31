@@ -1,0 +1,98 @@
+/* Phase 4: Apple/EdTech Light & Dark Mode + Whiteboard Patterns + Audio Timestamps */
+body.studio-dark-mode {
+  --bg-canvas: #0B1120;
+  --text-primary: #F1F5F9;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --surface-1: #1E293B;
+  background-color: #0B1120 !important;
+  color: #F1F5F9;
+}
+
+body.studio-dark-mode #view-reader,
+body.studio-dark-mode #flipbook-top-toolbar,
+body.studio-dark-mode #widget-teaching-notes,
+body.studio-dark-mode #sn-panel-header,
+body.studio-dark-mode #sn-session-bar,
+body.studio-dark-mode #sn-tabs-bar,
+body.studio-dark-mode #sn-format-toolbar,
+body.studio-dark-mode #sn-templates-bar,
+body.studio-dark-mode #sn-editor-host,
+body.studio-dark-mode #sn-panel-vocab,
+body.studio-dark-mode #sn-panel-history,
+body.studio-dark-mode #flipbook-bottom-toolbar,
+body.studio-dark-mode #drawing-style-popover {
+  background-color: #111827 !important;
+  border-color: #1F2937 !important;
+  color: #F1F5F9 !important;
+}
+
+body.studio-dark-mode #reader-stage {
+  background-color: #0B1120 !important;
+}
+
+body.studio-dark-mode .sn-editor {
+  color: #F1F5F9 !important;
+}
+
+body.studio-dark-mode .sn-tpl-card {
+  background-color: #1E293B !important;
+  border-color: #334155 !important;
+}
+
+body.studio-dark-mode .sn-tb-btn,
+body.studio-dark-mode #flipbook-top-toolbar button {
+  color: #CBD5E1;
+}
+
+body.studio-dark-mode .sn-tb-btn:hover,
+body.studio-dark-mode #flipbook-top-toolbar button:hover {
+  background-color: #1F2937;
+  color: #FFFFFF;
+}
+
+/* Whiteboard Background Patterns */
+.sn-wb-lined {
+  background-image: repeating-linear-gradient(to bottom, transparent 0px, transparent 29px, #E2E8F0 30px);
+}
+.sn-wb-grid {
+  background-image:
+    linear-gradient(to right, #E2E8F0 1px, transparent 1px),
+    linear-gradient(to bottom, #E2E8F0 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.sn-wb-dots {
+  background-image: radial-gradient(#CBD5E1 1.2px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+.sn-wb-dark {
+  background-color: #0F172A !important;
+  color: #F8FAFC !important;
+}
+
+/* Clickable Audio Timestamp Pill inside Smart Notes */
+.sn-audio-ts {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  color: #1D4ED8;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.85em;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sn-audio-ts:hover {
+  background: #DBEAFE;
+}
+
+/* Auto-hidden toolbar helper */
+body.toolbar-hidden #flipbook-bottom-toolbar-wrap {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 16px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}

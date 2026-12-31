@@ -15,7 +15,19 @@ export { updateVisualToolStyles } from './annotation/annotationStyles';
 export {
   clearAllAnnotations,
   undoLastAnnotation,
+  redoLastAnnotation,
+  toggleAnnotationsVisibility,
+  areAnnotationsVisible,
+  revealAllAnswers,
+  hideAllAnswers,
+  setPenOnlyMode,
+  isPenOnlyMode,
   switchAnnotationPage,
+  switchAnnotationContext,
+  flushAnnotationContext,
+  flushAllPendingAnnotationSaves,
+  broadcastCurrentAnnotations,
+  getCurrentAnnotationObjects,
   resizeAnnotationCanvas
 } from './annotation/annotationCanvas';
 

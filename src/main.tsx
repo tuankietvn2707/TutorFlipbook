@@ -21,10 +21,17 @@ if (typeof window !== 'undefined') {
   });
 }
 
-// The imperative DOM listeners in App are registered once per session.
-auth.authStateReady().then(() => {
-  bindLibrarySession();
-  createRoot(document.getElementById('root')!).render(<App />);
-}).catch(() => {
-  document.getElementById('root')!.textContent = 'Không thể mở thư viện. Vui lòng tải lại trang.';
-});
+import { isStudentViewMode, mountStudentViewApp } from './components/studentView/StudentViewApp';
+
+// Student View runs isolated from teacher auth, IndexedDB and private notes.
+if (isStudentViewMode()) {
+  mountStudentViewApp(document.getElementById('root')!);
+} else {
+  // The imperative DOM listeners in App are registered once per session.
+  auth.authStateReady().then(() => {
+    bindLibrarySession();
+    createRoot(document.getElementById('root')!).render(<App />);
+  }).catch(() => {
+    document.getElementById('root')!.textContent = 'Không thể mở thư viện. Vui lòng tải lại trang.';
+  });
+}

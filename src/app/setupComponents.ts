@@ -22,6 +22,7 @@ import { setupShortcutsListeners } from '../components/ShortcutsModal';
 import { setupVideoModalListeners, openVideoModal } from '../components/VideoModal';
 import { setupDeleteConfirmListeners, openDeleteConfirmModal } from '../components/DeleteConfirmModal';
 import { setupPwaListeners, openPwaInstallModal } from '../components/PwaInstallModal';
+import { setupEndLessonModalListeners } from '../components/export/EndLessonModal';
 import { handleOpenBook, showLibraryView, showReaderView } from './viewRouter';
 
 export function initializeAppListeners(): void {
@@ -114,5 +115,6 @@ export function initializeAppListeners(): void {
   });
 
   setupPwaListeners();
+  setupEndLessonModalListeners();
   setupAnnotationListeners();
 }

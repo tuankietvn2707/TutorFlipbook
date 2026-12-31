@@ -29,6 +29,24 @@ export function libraryDatabaseName(): string {
   return boundKey ? legacyDatabase + ':' + boundKey : legacyDatabase;
 }
 
+export function libraryNotesDatabaseName(): string {
+  assertLibrarySession();
+  const base = 'Biblio3D_TutorFlow_Notes_DB';
+  return boundKey ? base + ':' + boundKey : base;
+}
+
+export function libraryLessonsDatabaseName(): string {
+  assertLibrarySession();
+  const base = 'Biblio3D_TutorFlow_Lessons_DB';
+  return boundKey ? base + ':' + boundKey : base;
+}
+
+export function libraryAnnotationsDatabaseName(): string {
+  assertLibrarySession();
+  const base = 'Biblio3D_TutorFlow_Annotations_DB';
+  return boundKey ? base + ':' + boundKey : base;
+}
+
 export function scopedNotesKey(bookId: string): string {
   assertLibrarySession();
   return 'biblio_lesson_notes_' + (boundKey ? boundKey + ':' : '') + bookId;

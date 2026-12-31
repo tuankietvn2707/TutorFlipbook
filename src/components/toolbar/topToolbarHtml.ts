@@ -42,14 +42,22 @@ export function renderTopToolbarHtml(): string {
 
     <!-- Center/Right: Classroom Support Tools, Zoom & Menu -->
     <div class="flex items-center gap-1.5 shrink-0">
+      <select id="studio-workspace-select" class="hidden lg:block h-8 px-2 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer focus:outline-none focus:border-blue-500" title="Chọn bố cục giảng dạy (Teaching Workspace)">
+        <option value="teaching">Teaching (70/30)</option>
+        <option value="reading">Reading (100%)</option>
+        <option value="listening">Listening</option>
+        <option value="writing">Writing (55/45)</option>
+        <option value="whiteboard">Whiteboard</option>
+      </select>
+
       <button id="btn-top-timer" type="button" class="h-8 px-2 rounded-lg text-slate-600 hover:text-sky-700 hover:bg-sky-50 flex items-center gap-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap" title="Đồng hồ đếm giờ lớp học">
         <i data-lucide="clock" class="w-3.5 h-3.5"></i>
         <span class="hidden md:inline">Đếm giờ</span>
       </button>
 
-      <button id="btn-top-notes" type="button" class="h-8 px-2 rounded-lg text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 flex items-center gap-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap" title="Bảng từ vựng & Ghi chú bài giảng">
+      <button id="btn-top-notes" type="button" class="h-8 px-2 rounded-lg text-slate-600 hover:text-blue-700 hover:bg-blue-50 flex items-center gap-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap" title="Mở/Đóng Bảng ghi chú giảng dạy [N]">
         <i data-lucide="notebook-pen" class="w-3.5 h-3.5"></i>
-        <span class="hidden md:inline">Từ vựng</span>
+        <span class="hidden md:inline">Ghi chú</span>
       </button>
 
       <button id="btn-top-scoreboard" type="button" class="h-8 px-2 rounded-lg text-slate-600 hover:text-amber-700 hover:bg-amber-50 flex items-center gap-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap" title="Bảng điểm & Gọi tên ngẫu nhiên">
@@ -60,6 +68,15 @@ export function renderTopToolbarHtml(): string {
       <button id="btn-top-audio" type="button" class="h-8 px-2.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 flex items-center gap-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap" title="Mở Audio Studio [A]">
         <i data-lucide="headphones" class="w-3.5 h-3.5"></i>
         <span class="hidden sm:inline">Audio</span>
+      </button>
+
+      <button id="btn-studio-dark-mode" type="button" class="w-8 h-8 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center transition cursor-pointer" title="Chuyển Light Mode / Dark Mode">
+        <i data-lucide="sun-medium" class="w-4 h-4"></i>
+      </button>
+
+      <button id="btn-end-lesson" type="button" class="h-8 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold hidden sm:flex items-center gap-1 transition cursor-pointer whitespace-nowrap" title="Kết thúc buổi học & Xuất tổng hợp cho học viên">
+        <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+        <span class="hidden xl:inline">Kết thúc</span>
       </button>
 
       <div class="h-4 w-px bg-slate-200 mx-0.5 hidden sm:block"></div>

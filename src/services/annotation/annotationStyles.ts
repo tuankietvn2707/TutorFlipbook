@@ -28,21 +28,27 @@ export function updateVisualToolStyles(): void {
     }
   }
 
-  const showPalette = currentDrawingTool !== 'none' && currentDrawingTool !== 'eraser';
+  const showPalette = currentDrawingTool !== 'none' && currentDrawingTool !== 'eraser' && currentDrawingTool !== 'reveal';
   if (stylePopover) {
     stylePopover.classList.toggle('hidden', !showPalette);
   }
+  document.getElementById('reveal-controls-popover')?.classList.toggle('hidden', currentDrawingTool !== 'reveal');
 
+  const SKY_ACTIVE = 'w-9 h-9 rounded-lg flex items-center justify-center bg-sky-600 text-white shadow-sm ring-2 ring-sky-200 transition-all cursor-pointer';
   setActiveBtn('btn-tool-none', currentDrawingTool === 'none' && !isLaserActive && !isSpotlightActive,
     'w-9 h-9 rounded-lg flex items-center justify-center bg-slate-900 text-white shadow-sm transition-all cursor-pointer');
-  setActiveBtn('btn-tool-pencil', currentDrawingTool === 'pencil',
-    'w-9 h-9 rounded-lg flex items-center justify-center bg-sky-600 text-white shadow-sm ring-2 ring-sky-200 transition-all cursor-pointer');
+  setActiveBtn('btn-tool-pencil', currentDrawingTool === 'pencil', SKY_ACTIVE);
   setActiveBtn('btn-tool-highlighter', currentDrawingTool === 'highlighter',
     'w-9 h-9 rounded-lg flex items-center justify-center bg-amber-400 text-amber-950 shadow-sm ring-2 ring-amber-200 transition-all cursor-pointer');
-  setActiveBtn('btn-tool-line', currentDrawingTool === 'line',
-    'w-9 h-9 rounded-lg flex items-center justify-center bg-sky-600 text-white shadow-sm ring-2 ring-sky-200 transition-all cursor-pointer');
-  setActiveBtn('btn-tool-rect', currentDrawingTool === 'rect',
-    'w-9 h-9 rounded-lg flex items-center justify-center bg-sky-600 text-white shadow-sm ring-2 ring-sky-200 transition-all cursor-pointer');
+  setActiveBtn('btn-tool-text', currentDrawingTool === 'text', SKY_ACTIVE);
+  setActiveBtn('btn-tool-sticky', currentDrawingTool === 'sticky',
+    'w-9 h-9 rounded-lg flex items-center justify-center bg-amber-300 text-amber-950 shadow-sm ring-2 ring-amber-200 transition-all cursor-pointer');
+  setActiveBtn('btn-tool-line', currentDrawingTool === 'line', SKY_ACTIVE);
+  setActiveBtn('btn-tool-arrow', currentDrawingTool === 'arrow', SKY_ACTIVE);
+  setActiveBtn('btn-tool-rect', currentDrawingTool === 'rect', SKY_ACTIVE);
+  setActiveBtn('btn-tool-circle', currentDrawingTool === 'circle', SKY_ACTIVE);
+  setActiveBtn('btn-tool-reveal', currentDrawingTool === 'reveal',
+    'w-9 h-9 rounded-lg flex items-center justify-center bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-200 transition-all cursor-pointer');
   setActiveBtn('btn-tool-eraser', currentDrawingTool === 'eraser',
     'w-9 h-9 rounded-lg flex items-center justify-center bg-slate-800 text-white shadow-sm ring-2 ring-slate-300 transition-all cursor-pointer');
 
