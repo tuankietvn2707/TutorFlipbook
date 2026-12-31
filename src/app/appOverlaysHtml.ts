@@ -6,6 +6,7 @@ import { renderShortcutsModalHtml } from '../components/ShortcutsModal';
 import { renderVideoModalHtml } from '../components/VideoModal';
 import { renderDeleteConfirmModalHtml } from '../components/DeleteConfirmModal';
 import { renderPwaInstallModalHtml } from '../components/PwaInstallModal';
+import { renderEndLessonModalHtml } from '../components/export/EndLessonModal';
 
 export function renderAppModalsAndOverlaysHtml(): string {
   return `
@@ -17,6 +18,7 @@ export function renderAppModalsAndOverlaysHtml(): string {
     ${renderVideoModalHtml()}
     ${renderDeleteConfirmModalHtml()}
     ${renderPwaInstallModalHtml()}
+    ${renderEndLessonModalHtml()}
 
     <!-- Global Toast Notification -->
     <div 

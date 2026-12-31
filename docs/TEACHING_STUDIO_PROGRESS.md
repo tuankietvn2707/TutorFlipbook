@@ -76,6 +76,15 @@ Baseline commit: `ac29c97`
   - Upgraded Timer (`timerWidget.ts`) with `30s, 1p, 2p, 3p, 5p, 10p` presets and live `TIMER_UPDATE` broadcast to Student View.
   - Added `Kết thúc` (`#btn-end-lesson`) entry point in top bar for Phase 5.
 
-## Next Phases
-- **Phase 5**: End Lesson, Export (Copy/MD/TXT/PDF/DOCX excluding Private Notes) & Firebase Cloud Sync + Firestore Rules Emulator tests.
-- **Phase 6**: Final QA, multi-viewport browser checks, screenshots & Vercel Preview verification.
+## Phase 5 — End Lesson, Export & Firebase Cloud Sync (Completed)
+- **End Lesson & Student-Safe Export (`lessonExportBuilder.ts`, `EndLessonModal.ts`)**:
+  - Aggregates public Lesson Notes, Page Notes, and auto-extracted Vocabulary while strictly excluding all Private Notes (`::private::`).
+  - Live editable preview with section toggles (Student name, Teacher name, General notes, Page notes, Vocabulary).
+  - Supports Copy, Copy Vocab Only, Markdown (`.md`), TXT (`.txt`), Word (`.doc` with UTF-8 BOM + full Vietnamese/IPA), and Print/Save as PDF.
+- **Firebase Cloud Sync & Firestore Rules (`firebaseStudioSync.ts`, `firestore.rules`)**:
+  - Separate subcollections `/libraries/{libraryId}/studioSessions`, `studioNotes`, `studioAnnotations` — never touches or reloads PDF/Audio books.
+  - Revision/timestamp conflict protection (`conflict_remote_newer` never overwrites newer remote data), tombstone support (`deletedAt`), and strict `assertLibrarySession()` checks.
+  - Updated `firestore.rules` locally via `firestore-rules-author` (NOT deployed to production).
+
+## Next Phase
+- **Phase 6**: Final QA, multi-viewport browser checks, screenshots, Firestore Emulator check & Vercel Preview verification.
