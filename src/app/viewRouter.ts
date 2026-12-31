@@ -9,6 +9,8 @@ import { openBookInReader, cleanupFlipbookReader } from '../components/FlipbookR
 import { updateNavStyles } from './navStyles';
 
 export function showLibraryView(): void {
+  void import('../components/smartNotes/smartNotesPersistence').then(({ flushSmartNotesSave }) => flushSmartNotesSave());
+  void import('../services/annotationService').then(({ flushAllPendingAnnotationSaves }) => flushAllPendingAnnotationSaves());
   cleanupFlipbookReader();
   appState.set('currentBook', null);
 

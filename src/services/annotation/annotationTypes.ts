@@ -76,8 +76,9 @@ export interface PageAnnotationRecord {
   objects: AnnotationObject[];
   updatedAt: number;
   version: number;
+  cloudRevision?: number;
 }
 
 export function makeAnnotationId(bookId: string, sessionId: string, pageIndex: number): string {
-  return `${bookId}::${sessionId || 'default'}::${pageIndex}`;
+  return `${bookId}::${sessionId}::${pageIndex}`;
 }

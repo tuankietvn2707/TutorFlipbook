@@ -1,25 +1,28 @@
-import { loadPageAnnotations, savePageAnnotations } from './annotationDbService';
+import { loadPageAnnotations } from './annotationDbService';
 import { renderInteractiveOverlays } from './annotationOverlays';
 import { attachVectorPointerHandlers } from './annotationPointer';
 import { renderVectorCanvas } from './annotationRenderer';
+import {
+  AnnotationContext, flushAllPendingAnnotationSaves, flushAnnotationContext, scheduleContextSave
+} from './annotationSaveQueue';
 import { AnnotationObject } from './annotationTypes';
 import { broadcastToStudentView, buildAnnotationUpdatePayload, isStudentViewOpen } from '../lessons/studentViewChannel';
+import { showToast } from '../../utils/toast';
 import { smartNotesState } from '../../components/smartNotes/smartNotesState';
+
+export { flushAllPendingAnnotationSaves, flushAnnotationContext };
+export type { AnnotationContext };
 
 const MAX_UNDO_STEPS = 50;
 
-let activeBookId = '';
-let activePageIndex = 0;
+let activeCtx: AnnotationContext | null = null;
+let loadGen = 0;
+let editGen = 0;
 let currentObjects: AnnotationObject[] = [];
 let undoStack: AnnotationObject[][] = [];
 let redoStack: AnnotationObject[][] = [];
 let annotationsVisible = true;
 let penOnlyMode = false;
-let saveTimer: number | null = null;
-
-function activeSessionId(): string {
-  return smartNotesState.activeSession?.id || 'default';
-}
 
 function getCanvas(): HTMLCanvasElement | null {
   return document.getElementById('annotation-canvas') as HTMLCanvasElement | null;
@@ -35,29 +38,18 @@ function pushUndo(): void {
   redoStack = [];
 }
 
-function broadcastAnnotations(): void {
+export function broadcastCurrentAnnotations(): void {
   if (!isStudentViewOpen()) return;
   broadcastToStudentView(
     buildAnnotationUpdatePayload({ annotationsJson: JSON.stringify(annotationsVisible ? currentObjects : []) })
   );
 }
 
-function scheduleAnnotationSave(): void {
-  if (!activeBookId) return;
-  if (saveTimer) window.clearTimeout(saveTimer);
-  const bId = activeBookId;
-  const sId = activeSessionId();
-  const pIdx = activePageIndex;
-  const snapshot = cloneObjects(currentObjects);
-  saveTimer = window.setTimeout(() => {
-    void savePageAnnotations(bId, sId, pIdx, snapshot).catch(() => {});
-  }, 250);
-}
-
 function commitChange(): void {
+  editGen += 1;
   redrawAll();
-  scheduleAnnotationSave();
-  broadcastAnnotations();
+  if (activeCtx) scheduleContextSave(activeCtx, currentObjects);
+  broadcastCurrentAnnotations();
 }
 
 function redrawAll(): void {
@@ -88,11 +80,13 @@ function redrawAll(): void {
 export function setPenOnlyMode(enabled: boolean): void { penOnlyMode = enabled; }
 export function isPenOnlyMode(): boolean { return penOnlyMode; }
 export function areAnnotationsVisible(): boolean { return annotationsVisible; }
+export function getCurrentAnnotationObjects(): AnnotationObject[] { return cloneObjects(currentObjects); }
+export function getActiveAnnotationContext(): AnnotationContext | null { return activeCtx ? { ...activeCtx } : null; }
 
 export function toggleAnnotationsVisibility(): boolean {
   annotationsVisible = !annotationsVisible;
   redrawAll();
-  broadcastAnnotations();
+  broadcastCurrentAnnotations();
   return annotationsVisible;
 }
 
@@ -131,19 +125,36 @@ export function redoLastAnnotation(): boolean {
   return true;
 }
 
-export function switchAnnotationPage(bookId: string, pageIndex: number): void {
-  activeBookId = bookId;
-  activePageIndex = pageIndex;
+export async function switchAnnotationContext(bookId: string, sessionId: string, pageIndex: number): Promise<void> {
+  if (!bookId || !sessionId) return;
+  if (activeCtx) {
+    void flushAnnotationContext(activeCtx);
+  }
+  const myLoadGen = ++loadGen;
+  const startEditGen = editGen;
+  activeCtx = { bookId, sessionId, pageIndex };
   undoStack = [];
   redoStack = [];
   currentObjects = [];
   redrawAll();
-  void loadPageAnnotations(bookId, activeSessionId(), pageIndex).then(rec => {
-    if (activeBookId !== bookId || activePageIndex !== pageIndex) return;
-    currentObjects = rec?.objects || [];
+  broadcastCurrentAnnotations();
+
+  try {
+    const rec = await loadPageAnnotations(bookId, sessionId, pageIndex);
+    if (myLoadGen !== loadGen || editGen !== startEditGen) return;
+    currentObjects = rec?.objects ? cloneObjects(rec.objects) : [];
     redrawAll();
-    broadcastAnnotations();
-  }).catch(() => {});
+    broadcastCurrentAnnotations();
+  } catch (err: any) {
+    if (myLoadGen !== loadGen) return;
+    showToast(`⚠️ Không thể tải chú thích trang ${pageIndex + 1}: ${err?.message || ''}`);
+  }
+}
+
+export function switchAnnotationPage(bookId: string, pageIndex: number): void {
+  const sessionId = smartNotesState.activeSession?.id;
+  if (!bookId || !sessionId) return;
+  void switchAnnotationContext(bookId, sessionId, pageIndex);
 }
 
 export function resizeAnnotationCanvas(): void {
@@ -171,4 +182,8 @@ export function setupCanvasDrawing(canvas: HTMLCanvasElement): void {
     pushUndo,
     commitChange
   });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') void flushAllPendingAnnotationSaves();
+  });
+  window.addEventListener('pagehide', () => { void flushAllPendingAnnotationSaves(); });
 }

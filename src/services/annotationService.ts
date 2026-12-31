@@ -23,6 +23,11 @@ export {
   setPenOnlyMode,
   isPenOnlyMode,
   switchAnnotationPage,
+  switchAnnotationContext,
+  flushAnnotationContext,
+  flushAllPendingAnnotationSaves,
+  broadcastCurrentAnnotations,
+  getCurrentAnnotationObjects,
   resizeAnnotationCanvas
 } from './annotation/annotationCanvas';
 

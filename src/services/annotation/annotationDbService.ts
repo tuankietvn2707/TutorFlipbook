@@ -56,8 +56,12 @@ export async function savePageAnnotations(
   bookId: string,
   sessionId: string,
   pageIndex: number,
-  objects: AnnotationObject[]
+  objects: AnnotationObject[],
+  cloudRevision?: number
 ): Promise<PageAnnotationRecord> {
+  if (!bookId || !sessionId) {
+    throw new Error('Thiếu ngữ cảnh sách hoặc buổi học khi lưu chú thích.');
+  }
   const db = await initAnnotationsDB();
   const id = makeAnnotationId(bookId, sessionId, pageIndex);
   const now = Date.now();
@@ -67,6 +71,7 @@ export async function savePageAnnotations(
     let finalRec: PageAnnotationRecord | null = null;
     tx.oncomplete = () => resolve(finalRec!);
     tx.onabort = () => reject(tx.error || new Error('Không thể lưu chú thích PDF.'));
+    tx.onerror = () => reject(tx.error || new Error('Lỗi lưu chú thích PDF.'));
     const store = tx.objectStore(STORE_ANN);
     const getReq = store.get(id);
     getReq.onsuccess = () => {
@@ -76,11 +81,12 @@ export async function savePageAnnotations(
         finalRec = {
           id,
           bookId,
-          sessionId: sessionId || 'default',
+          sessionId,
           pageIndex,
           objects,
           updatedAt: now,
-          version: (prev?.version ?? 0) + 1
+          version: (prev?.version ?? 0) + 1,
+          cloudRevision: cloudRevision ?? prev?.cloudRevision
         };
         store.put(finalRec);
       } catch (err) {
