@@ -1,48 +1,19 @@
 import { appState } from '../../state/appState';
 import { getOrCreateActiveSession, listSessionsForBook, listStudents } from '../../services/lessons/lessonDbService';
-import {
-  broadcastToStudentView,
-  buildSafeStudentPayload,
-  isStudentViewOpen,
-  openStudentViewWindow
-} from '../../services/lessons/studentViewChannel';
+import { onStudentViewReady, openStudentViewWindow } from '../../services/lessons/studentViewChannel';
 import { NotesTabId, NoteVisibility } from '../../services/lessons/lessonTypes';
 import { escapeHtml } from '../../services/notes/notesSanitizer';
 import { showToast } from '../../utils/toast';
 import { jumpToPage } from '../FlipbookReader';
-import { getEditorEl } from './smartNotesEditor';
+import { clearStudentViewStage, syncStudentViewNotes, syncStudentViewPage } from './smartNotesBroadcast';
 import { flushSmartNotesSave, loadActiveScopedNote } from './smartNotesPersistence';
 import { renderHistoryTab, renderVocabTab } from './smartNotesSecondaryTabs';
 import { setupSessionCrudListeners } from './smartNotesSessionActions';
 import { smartNotesState } from './smartNotesState';
 
-export function syncStudentViewNow(): void {
-  if (!isStudentViewOpen()) return;
-  const book = appState.get('currentBook');
-  const page = appState.get('currentPage') || 1;
-  const total = appState.get('totalPages') || book?.totalPages || 1;
-  const imgs: string[] = [];
-  if (book?.pages?.length) {
-    const p1 = book.pages[page - 1];
-    if (p1) imgs.push(p1);
-    if (page > 1 && page < book.pages.length && page % 2 === 0 && book.pages[page]) {
-      imgs.push(book.pages[page]);
-    }
-  }
-  const editor = getEditorEl();
-  const isPublic = smartNotesState.visibility === 'teaching';
-  const publicHtml = isPublic && editor ? editor.innerHTML : smartNotesState.lastPublicHtml;
-  broadcastToStudentView(
-    buildSafeStudentPayload({
-      bookTitle: book?.title || 'TutorFlipbook',
-      pageNumber: page,
-      totalPages: total,
-      pageImages: imgs,
-      publicNotesHtml: publicHtml,
-      showNotes: smartNotesState.isOpen
-    })
-  );
-}
+export { clearStudentViewStage, syncStudentViewNotes, syncStudentViewPage };
+
+let readyUnsub: (() => void) | null = null;
 
 export async function refreshSessionsDropdown(bookId: string): Promise<void> {
   const select = document.getElementById('sn-session-select') as HTMLSelectElement | null;
@@ -98,7 +69,8 @@ export function updateSpreadPagePicker(): void {
 
 export async function switchNotesTab(tab: NotesTabId): Promise<void> {
   if (smartNotesState.activeTab === 'lesson' || smartNotesState.activeTab === 'page') {
-    await flushSmartNotesSave();
+    const ok = await flushSmartNotesSave();
+    if (!ok) showToast('⚠️ Không thể lưu vào DB — bản nháp đã được giữ an toàn.');
   }
   smartNotesState.activeTab = tab;
 
@@ -125,20 +97,31 @@ export async function switchNotesTab(tab: NotesTabId): Promise<void> {
 }
 
 export async function switchNoteVisibility(vis: NoteVisibility): Promise<void> {
-  await flushSmartNotesSave();
-  smartNotesState.visibility = vis;
-  const isPrivate = vis === 'private';
-  document.getElementById('sn-private-banner')?.classList.toggle('hidden', !isPrivate);
-  const pubBtn = document.getElementById('sn-vis-teaching');
-  const prvBtn = document.getElementById('sn-vis-private');
-  if (pubBtn && prvBtn) {
-    pubBtn.className = `px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer ${!isPrivate ? 'bg-white text-[#2563EB] shadow-xs' : 'text-slate-500'}`;
-    prvBtn.className = `px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer ${isPrivate ? 'bg-amber-100 text-amber-800 shadow-xs' : 'text-slate-500'}`;
+  smartNotesState.isTransitioningVisibility = true;
+  try {
+    await flushSmartNotesSave();
+    smartNotesState.visibility = vis;
+    const isPrivate = vis === 'private';
+    document.getElementById('sn-private-banner')?.classList.toggle('hidden', !isPrivate);
+    const pubBtn = document.getElementById('sn-vis-teaching');
+    const prvBtn = document.getElementById('sn-vis-private');
+    if (pubBtn && prvBtn) {
+      pubBtn.className = `px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer ${!isPrivate ? 'bg-white text-[#2563EB] shadow-xs' : 'text-slate-500'}`;
+      prvBtn.className = `px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer ${isPrivate ? 'bg-amber-100 text-amber-800 shadow-xs' : 'text-slate-500'}`;
+    }
+    await loadActiveScopedNote();
+  } finally {
+    smartNotesState.isTransitioningVisibility = false;
   }
-  await loadActiveScopedNote();
 }
 
 export function setupSessionAndTabsListeners(): void {
+  readyUnsub?.();
+  readyUnsub = onStudentViewReady(() => {
+    syncStudentViewPage();
+    syncStudentViewNotes();
+  });
+
   document.querySelectorAll<HTMLElement>('.sn-tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const tab = btn.getAttribute('data-sn-tab') as NotesTabId;
@@ -165,8 +148,7 @@ export function setupSessionAndTabsListeners(): void {
   document.getElementById('sn-btn-student-view')?.addEventListener('click', () => {
     const win = openStudentViewWindow();
     if (!win) { showToast('⚠️ Trình duyệt chặn popup. Hãy cho phép mở cửa sổ Student View.'); return; }
-    showToast('📺 Đã mở Student View! Hãy chia sẻ riêng cửa sổ này trên Meet/Zoom để bảo mật ghi chú riêng.');
-    window.setTimeout(() => syncStudentViewNow(), 500);
+    showToast('📺 Đã mở Student View độc lập! Hãy chia sẻ riêng cửa sổ này trên Meet/Zoom.');
   });
 
   setupSessionCrudListeners();
@@ -176,7 +158,17 @@ export function setupSessionAndTabsListeners(): void {
   });
 
   document.getElementById('widget-teaching-notes')?.addEventListener('click', (e) => {
-    const jumpBtn = (e.target as HTMLElement).closest<HTMLElement>('.sn-jump-page');
+    const target = e.target as HTMLElement;
+    const scopeBtn = target.closest<HTMLElement>('.sn-sec-scope-btn');
+    if (scopeBtn) {
+      smartNotesState.secondaryScope = (scopeBtn.getAttribute('data-sec-scope') as 'session' | 'student') || 'session';
+      if (smartNotesState.activeTab === 'vocab') void renderVocabTab();
+      else if (smartNotesState.activeTab === 'history') {
+        void renderHistoryTab((document.getElementById('sn-history-search') as HTMLInputElement)?.value || '');
+      }
+      return;
+    }
+    const jumpBtn = target.closest<HTMLElement>('.sn-jump-page');
     if (jumpBtn) {
       const p = Number(jumpBtn.getAttribute('data-jump-page'));
       if (p > 0) {

@@ -46,8 +46,19 @@ Baseline commit: `ac29c97`
   - `npm test`: 19/19 passing (9 baseline + 6 Smart Notes + 4 Lesson/Privacy tests).
   - `npm run build`: succeeded in 4.76s.
 
+## Phase 2.5 — Data Safety & Privacy Audit (Completed)
+- **Autosave Race Condition & Data Loss Prevention**:
+  - Added monotonic `editGeneration` & `loadGeneration` tokens, serialized per-note save queues, immutable save snapshots, and stale-load rejection in `smartNotesPersistence.ts`.
+  - Added emergency `sessionStorage` draft recovery (`notesDraftRecovery.ts`) triggered on save errors, `visibilitychange`, and `pagehide`, plus a 1-click `Thử lại` retry button when IndexedDB fails.
+- **Student View Privacy & Performance**:
+  - Isolated per-window `BroadcastChannel` (`?studentView=1&channel=<id>`) with `STUDENT_READY` handshake (zero `setTimeout(500)`).
+  - Split granular messages (`PAGE_UPDATE`, `NOTES_UPDATE`, `ANNOTATION_UPDATE`, `TIMER_UPDATE`, `LASER_UPDATE`, `CLEAR_STAGE`), visibility-transition lock, and verified public snapshot checks so Private Notes never flash or leak.
+- **Student/Session Isolation**:
+  - Scoped Vocabulary & History tabs to active session by default with opt-in same-student view; `copyPublicSessionNotes` copies ONLY public notes when duplicating a session.
+- **Verification**: 0 files > 200 lines, `npm run lint` 0 errors, `npm test` 24/24 passing, `npm run build` succeeded in 4.50s.
+
 ## Next Phases
-- **Phase 3**: PDF Annotation (GoodNotes-style vector strokes, Text Box, Shapes, Sticky Notes, normalized page coordinates, Undo/Redo, Answer Reveal).
-- **Phase 4**: Teaching Interface Redesign (Apple-inspired EdTech polish, Light/Dark mode, Audio Mini Player with A-B repeat & timestamp links, Timer presets, Focus Mode).
-- **Phase 5**: Export & Cloud (End Lesson summary, Copy/Markdown/PDF/DOCX export excluding Private Notes, Firestore sync & Emulator rules tests).
+- **Phase 3**: PDF Annotation (Vector strokes, Text Box, Shapes, Sticky Notes, normalized page coordinates, Undo/Redo, Answer Reveal).
+- **Phase 4**: Teaching Interface Redesign (Workspaces, Contextual toolbar, Light/Dark mode, Audio Mini Player with A-B repeat & timestamps, Timer presets).
+- **Phase 5**: Export & Cloud (End Lesson summary, Copy/MD/TXT/PDF/DOCX export excluding Private Notes, Firestore sync & Emulator rules tests).
 - **Phase 6**: Final QA & Responsive checks across viewports.

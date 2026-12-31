@@ -18,8 +18,12 @@ export interface SmartNotesRuntimeState {
   students: StudentProfile[];
   activeTab: NotesTabId;
   visibility: NoteVisibility;
+  isTransitioningVisibility: boolean;
   selectedPageNoteNumber: number;
-  lastPublicHtml: string;
+  verifiedPublicSnapshot: { bookId: string; sessionId: string; html: string };
+  secondaryScope: 'session' | 'student';
+  editGeneration: number;
+  loadGeneration: number;
   prefs: NotesLayoutPrefs;
   saveStatus: NoteSaveStatus;
   saveError: string;
@@ -27,6 +31,7 @@ export interface SmartNotesRuntimeState {
   isComposing: boolean;
   autosaveTimer: number | null;
   prefsSaveTimer: number | null;
+  notesBroadcastTimer: number | null;
   savedRange: Range | null;
   customTemplates: TeachingTemplate[];
   slashQuery: string | null;
@@ -46,8 +51,12 @@ export const smartNotesState: SmartNotesRuntimeState = {
   students: [],
   activeTab: 'lesson',
   visibility: 'teaching',
+  isTransitioningVisibility: false,
   selectedPageNoteNumber: 1,
-  lastPublicHtml: '',
+  verifiedPublicSnapshot: { bookId: '', sessionId: '', html: '' },
+  secondaryScope: 'session',
+  editGeneration: 0,
+  loadGeneration: 0,
   prefs: {
     ...DEFAULT_NOTES_LAYOUT_PREFS,
     floating: { ...DEFAULT_NOTES_LAYOUT_PREFS.floating },
@@ -59,6 +68,7 @@ export const smartNotesState: SmartNotesRuntimeState = {
   isComposing: false,
   autosaveTimer: null,
   prefsSaveTimer: null,
+  notesBroadcastTimer: null,
   savedRange: null,
   customTemplates: [],
   slashQuery: null,
@@ -76,6 +86,8 @@ export function setSaveStatusBadge(status: NoteSaveStatus, errorMsg = ''): void 
   smartNotesState.saveStatus = status;
   smartNotesState.saveError = errorMsg;
   const badge = document.getElementById('sn-save-status');
+  const retryBtn = document.getElementById('sn-btn-retry-save');
+  retryBtn?.classList.toggle('hidden', status !== 'error');
   if (!badge) return;
 
   const map: Record<NoteSaveStatus, { text: string; cls: string }> = {

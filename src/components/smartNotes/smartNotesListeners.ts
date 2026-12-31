@@ -8,9 +8,9 @@ import {
   saveEditorSelection, updateFloatingToolbarPosition, updateSlashCommandMenu
 } from './smartNotesEditor';
 import { setupSmartNotesLayoutInteractions } from './smartNotesLayout';
-import { flushSmartNotesSave, getActiveBookId, loadActiveScopedNote, loadSmartNoteForBook, scheduleSmartNotesAutosave } from './smartNotesPersistence';
+import { flushSmartNotesSave, getActiveBookId, loadActiveScopedNote, loadSmartNoteForBook, persistEmergencyDraftNow, scheduleSmartNotesAutosave } from './smartNotesPersistence';
 import { getAllTemplates, smartNotesState } from './smartNotesState';
-import { setupSessionAndTabsListeners, syncStudentViewNow, updateSpreadPagePicker } from './smartNotesTabsController';
+import { setupSessionAndTabsListeners, syncStudentViewPage, updateSpreadPagePicker } from './smartNotesTabsController';
 import { setupSmartNotesToolbarListeners } from './smartNotesToolbarListeners';
 
 function closePopovers(): void {
@@ -172,6 +172,10 @@ export function setupSmartNotesListeners(): void {
     if (!target.closest('#sn-format-toolbar')) closePopovers();
   });
 
+  document.getElementById('sn-btn-retry-save')?.addEventListener('click', () => {
+    void flushSmartNotesSave();
+  });
+
   appState.subscribe('currentBook', () => { void loadSmartNoteForBook(getActiveBookId()); });
   appState.subscribe('currentPage', async (page) => {
     await flushSmartNotesSave();
@@ -180,7 +184,17 @@ export function setupSmartNotesListeners(): void {
     if (smartNotesState.activeTab === 'page') {
       await loadActiveScopedNote();
     }
-    syncStudentViewNow();
+    syncStudentViewPage();
   });
-  window.addEventListener('beforeunload', () => { void flushSmartNotesSave(); });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      persistEmergencyDraftNow();
+      void flushSmartNotesSave();
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    persistEmergencyDraftNow();
+    void flushSmartNotesSave();
+  });
 }

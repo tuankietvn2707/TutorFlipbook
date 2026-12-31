@@ -1,14 +1,23 @@
 import { escapeHtml, sanitizeNoteHtml } from '../../services/notes/notesSanitizer';
-import { subscribeStudentView } from '../../services/lessons/studentViewChannel';
-import { StudentViewMessage } from '../../services/lessons/lessonTypes';
+import {
+  StudentViewPayload,
+  subscribeIsolatedStudentView
+} from '../../services/lessons/studentViewChannel';
 
 export function isStudentViewMode(): boolean {
   if (typeof window === 'undefined') return false;
   return new URLSearchParams(window.location.search).get('studentView') === '1';
 }
 
+export function getStudentViewChannelParam(): string {
+  if (typeof window === 'undefined') return 'default';
+  return new URLSearchParams(window.location.search).get('channel') || 'default';
+}
+
 export function mountStudentViewApp(root: HTMLElement): void {
   document.title = 'TutorFlipbook — Màn hình Học viên (Student View)';
+  const channelId = getStudentViewChannelParam();
+
   root.innerHTML = `
   <div class="h-screen w-screen flex flex-col bg-[#F6F8FC] text-[#172033] overflow-hidden select-none">
     <header class="h-11 px-4 bg-white border-b border-slate-200 flex items-center justify-between shrink-0">
@@ -24,11 +33,12 @@ export function mountStudentViewApp(root: HTMLElement): void {
 
     <main class="flex-1 flex min-h-0 w-full relative overflow-hidden">
       <div id="sv-stage" class="flex-1 flex items-center justify-center gap-3 p-4 bg-[#E2E8F0]/60 overflow-hidden relative">
-        <div id="sv-pages-wrap" class="flex items-center justify-center gap-2 max-w-full max-h-full">
+        <div id="sv-pages-wrap" class="relative flex items-center justify-center gap-2 max-w-full max-h-full">
           <div class="text-sm font-medium text-slate-500 bg-white px-5 py-4 rounded-2xl border border-slate-200 shadow-sm">
-            Chia sẻ cửa sổ này qua Google Meet / Zoom. Nội dung riêng tư của giáo viên sẽ không bao giờ hiển thị ở đây.
+            Chia sẻ riêng cửa sổ này qua Google Meet / Zoom. Ghi chú riêng của giáo viên không bao giờ được truyền tới đây.
           </div>
         </div>
+        <canvas id="sv-annotation-canvas" class="hidden absolute inset-0 pointer-events-none z-20"></canvas>
         <div id="sv-laser" class="hidden fixed w-4 h-4 rounded-full bg-red-500 shadow-[0_0_12px_4px_rgba(239,68,68,0.85)] pointer-events-none z-50"></div>
       </div>
 
@@ -42,47 +52,62 @@ export function mountStudentViewApp(root: HTMLElement): void {
   </div>
   `;
 
-  const applySync = (msg: StudentViewMessage) => {
-    if (msg.type !== 'SYNC_STATE') return;
-    const titleEl = document.getElementById('sv-book-title');
-    const pageBadge = document.getElementById('sv-page-badge');
-    const pagesWrap = document.getElementById('sv-pages-wrap');
-    const notesPanel = document.getElementById('sv-notes-panel');
-    const notesBody = document.getElementById('sv-notes-body');
-    const timerEl = document.getElementById('sv-timer');
-    const laserEl = document.getElementById('sv-laser');
-
-    if (titleEl) titleEl.textContent = msg.bookTitle || 'TutorFlipbook';
-    if (pageBadge) pageBadge.textContent = `Trang ${msg.pageNumber || 1} / ${msg.totalPages || 1}`;
-
-    if (pagesWrap && msg.pageImages && msg.pageImages.length > 0) {
-      pagesWrap.innerHTML = msg.pageImages
-        .map(src => `<img src="${escapeHtml(src)}" alt="Trang sách" class="max-h-[calc(100vh-88px)] max-w-full object-contain rounded-lg shadow-lg bg-white" />`)
-        .join('');
+  const applyMessage = (msg: StudentViewPayload) => {
+    if (msg.type === 'CLEAR_STAGE') {
+      const notesPanel = document.getElementById('sv-notes-panel');
+      const notesBody = document.getElementById('sv-notes-body');
+      if (notesBody) notesBody.innerHTML = '';
+      notesPanel?.classList.add('hidden');
+      return;
     }
 
-    if (notesPanel && notesBody) {
-      const hasNotes = Boolean(msg.showNotes && msg.publicNotesHtml && msg.publicNotesHtml.trim());
-      notesPanel.classList.toggle('hidden', !hasNotes);
-      if (hasNotes) {
-        notesBody.innerHTML = sanitizeNoteHtml(msg.publicNotesHtml || '');
+    if (msg.type === 'PAGE_UPDATE') {
+      const titleEl = document.getElementById('sv-book-title');
+      const pageBadge = document.getElementById('sv-page-badge');
+      const pagesWrap = document.getElementById('sv-pages-wrap');
+      if (titleEl) titleEl.textContent = msg.bookTitle || 'TutorFlipbook';
+      if (pageBadge) pageBadge.textContent = `Trang ${msg.pageNumber || 1} / ${msg.totalPages || 1}`;
+      if (pagesWrap && msg.pageImages && msg.pageImages.length > 0) {
+        pagesWrap.innerHTML = msg.pageImages
+          .map(src => `<img src="${escapeHtml(src)}" alt="Trang sách" class="max-h-[calc(100vh-88px)] max-w-full object-contain rounded-lg shadow-lg bg-white" />`)
+          .join('');
       }
+      return;
     }
 
-    if (timerEl) {
-      timerEl.classList.toggle('hidden', !msg.timerText);
-      if (msg.timerText) timerEl.textContent = `⏱ ${msg.timerText}`;
+    if (msg.type === 'NOTES_UPDATE') {
+      const notesPanel = document.getElementById('sv-notes-panel');
+      const notesBody = document.getElementById('sv-notes-body');
+      if (notesPanel && notesBody) {
+        const clean = sanitizeNoteHtml(msg.publicNotesHtml || '');
+        const hasNotes = Boolean(msg.showNotes && clean.trim());
+        notesPanel.classList.toggle('hidden', !hasNotes);
+        if (hasNotes) notesBody.innerHTML = clean;
+      }
+      return;
     }
 
-    if (laserEl) {
-      const active = Boolean(msg.laser?.active);
-      laserEl.classList.toggle('hidden', !active);
-      if (active && msg.laser) {
-        laserEl.style.left = `${Math.round(msg.laser.x * window.innerWidth)}px`;
-        laserEl.style.top = `${Math.round(msg.laser.y * window.innerHeight)}px`;
+    if (msg.type === 'TIMER_UPDATE') {
+      const timerEl = document.getElementById('sv-timer');
+      if (timerEl) {
+        timerEl.classList.toggle('hidden', !msg.timerText);
+        if (msg.timerText) timerEl.textContent = `⏱ ${msg.timerText}`;
+      }
+      return;
+    }
+
+    if (msg.type === 'LASER_UPDATE') {
+      const laserEl = document.getElementById('sv-laser');
+      if (laserEl) {
+        const active = Boolean(msg.laser?.active);
+        laserEl.classList.toggle('hidden', !active);
+        if (active && msg.laser) {
+          laserEl.style.left = `${Math.round(msg.laser.x * window.innerWidth)}px`;
+          laserEl.style.top = `${Math.round(msg.laser.y * window.innerHeight)}px`;
+        }
       }
     }
   };
 
-  subscribeStudentView(applySync);
+  subscribeIsolatedStudentView(channelId, applyMessage);
 }

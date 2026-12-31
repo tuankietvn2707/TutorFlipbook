@@ -83,3 +83,35 @@ export function extractVocabFromNotes(notes: SmartNoteRecord[]): ExtractedVocabI
 
   return items;
 }
+
+/**
+ * Copies ONLY public Teaching Notes from sourceSession into targetSession.
+ * Private Notes are NEVER automatically copied to prevent accidental disclosure.
+ */
+export async function copyPublicSessionNotes(
+  bookId: string,
+  sourceSessionId: string,
+  targetSessionId: string
+): Promise<number> {
+  const { saveSmartNote } = await import('./notesDbService');
+  const all = await listNotesForBook(bookId);
+  const srcToken = `::${sourceSessionId}::teaching::`;
+  const publicNotes = all.filter(n => n.id.includes(srcToken));
+  for (const note of publicNotes) {
+    const nextId = makeSessionNoteId({
+      bookId,
+      sessionId: targetSessionId,
+      visibility: 'teaching',
+      scope: note.scope,
+      pageNumber: note.pageNumber
+    });
+    await saveSmartNote({
+      id: nextId,
+      bookId,
+      scope: note.scope,
+      pageNumber: note.pageNumber,
+      html: note.html
+    });
+  }
+  return publicNotes.length;
+}

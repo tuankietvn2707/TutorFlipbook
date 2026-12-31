@@ -135,6 +135,7 @@ export function renderSmartNotesHtml(): string {
     <div class="px-3 py-1.5 border-t border-slate-200 bg-[#F6F8FC] flex items-center justify-between gap-2 shrink-0">
       <div class="flex items-center gap-2 min-w-0">
         <span id="sn-save-status" class="text-[11px] font-semibold text-slate-400 truncate">Sẵn sàng</span>
+        <button type="button" id="sn-btn-retry-save" class="hidden text-[11px] font-bold text-red-600 hover:underline cursor-pointer shrink-0">Thử lại</button>
         <button type="button" id="sn-btn-undo-clear" class="hidden text-[11px] font-bold text-blue-600 hover:underline cursor-pointer shrink-0">Khôi phục</button>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">

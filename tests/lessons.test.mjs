@@ -11,7 +11,7 @@ const {
   listStudents,
   saveStudent
 } = await import('../src/services/lessons/lessonDbService.ts');
-const { buildSafeStudentPayload } = await import('../src/services/lessons/studentViewChannel.ts');
+const { buildNotesUpdatePayload } = await import('../src/services/lessons/studentViewChannel.ts');
 const { saveSmartNote, loadSmartNote } = await import('../src/services/notes/notesDbService.ts');
 const {
   extractVocabFromNotes,
@@ -79,15 +79,11 @@ test('Private Notes are isolated from public Vocabulary extraction and Student V
   assert.equal(vocab[0].word, 'resilient');
   assert.ok(!JSON.stringify(vocab).includes('SECRET_EVAL'));
 
-  const payload = buildSafeStudentPayload({
-    bookTitle: 'Navigate B1+',
-    pageNumber: 24,
-    totalPages: 156,
-    pageImages: ['data:image/jpeg;base64,AAA'],
+  const payload = buildNotesUpdatePayload({
     publicNotesHtml: '<div>Public Note <script>alert(1)</script></div>',
     showNotes: true
   });
-  assert.equal(payload.type, 'SYNC_STATE');
+  assert.equal(payload.type, 'NOTES_UPDATE');
   assert.ok(!payload.publicNotesHtml.includes('<script'));
   assert.equal('privateNotes' in payload, false);
   assert.equal('studentName' in payload, false);

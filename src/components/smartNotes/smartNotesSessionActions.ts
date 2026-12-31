@@ -1,23 +1,24 @@
 import {
-  archiveLessonSession,
-  createLessonSession,
-  duplicateLessonSession,
-  saveLessonSession,
-  saveStudent
+  archiveLessonSession, createLessonSession, duplicateLessonSession,
+  saveLessonSession, saveStudent
 } from '../../services/lessons/lessonDbService';
+import { copyPublicSessionNotes } from '../../services/notes/notesQueryService';
 import { showToast } from '../../utils/toast';
 import { flushSmartNotesSave, getActiveBookId, loadActiveScopedNote } from './smartNotesPersistence';
 import { smartNotesState } from './smartNotesState';
-import { refreshSessionsDropdown } from './smartNotesTabsController';
+import { clearStudentViewStage, refreshSessionsDropdown, syncStudentViewPage } from './smartNotesTabsController';
 
 export function setupSessionCrudListeners(): void {
   document.getElementById('sn-session-select')?.addEventListener('change', async (e) => {
-    await flushSmartNotesSave();
+    const ok = await flushSmartNotesSave();
+    if (!ok) showToast('⚠️ Không thể lưu ghi chú cũ vào DB — đã giữ bản nháp.');
+    clearStudentViewStage();
     const id = (e.target as HTMLSelectElement).value;
     const found = smartNotesState.sessions.find(s => s.id === id);
     if (found) {
       smartNotesState.activeSession = found;
       await loadActiveScopedNote();
+      syncStudentViewPage();
     }
   });
 
@@ -30,6 +31,7 @@ export function setupSessionCrudListeners(): void {
 
   const createAndActivate = async (quick: boolean) => {
     await flushSmartNotesSave();
+    clearStudentViewStage();
     const bookId = getActiveBookId();
     const stuInput = document.getElementById('sn-ses-student-input') as HTMLInputElement;
     const titleInput = document.getElementById('sn-ses-title-input') as HTMLInputElement;
@@ -53,6 +55,7 @@ export function setupSessionCrudListeners(): void {
     document.getElementById('sn-session-modal')?.classList.add('hidden');
     await refreshSessionsDropdown(bookId);
     await loadActiveScopedNote();
+    syncStudentViewPage();
     showToast(`✓ Đã tạo buổi học: ${created.studentName} • ${created.title}`);
   };
 
@@ -71,17 +74,22 @@ export function setupSessionCrudListeners(): void {
   document.getElementById('sn-ses-duplicate')?.addEventListener('click', async () => {
     const cur = smartNotesState.activeSession;
     if (!cur) return;
-    smartNotesState.activeSession = await duplicateLessonSession(cur);
+    await flushSmartNotesSave();
+    const copy = await duplicateLessonSession(cur);
+    const copiedCount = await copyPublicSessionNotes(cur.bookId, cur.id, copy.id);
+    smartNotesState.activeSession = copy;
     await refreshSessionsDropdown(cur.bookId);
     await loadActiveScopedNote();
-    showToast('✓ Đã nhân bản buổi học');
+    showToast(`✓ Đã nhân bản buổi học (${copiedCount} ghi chú công khai; ghi chú riêng không sao chép)`);
   });
 
   document.getElementById('sn-ses-archive')?.addEventListener('click', async () => {
     const cur = smartNotesState.activeSession;
     if (!cur) return;
+    await flushSmartNotesSave();
     await archiveLessonSession(cur, true);
     smartNotesState.activeSession = null;
+    clearStudentViewStage();
     await refreshSessionsDropdown(cur.bookId);
     await loadActiveScopedNote();
     showToast('✓ Đã lưu trữ buổi học');
