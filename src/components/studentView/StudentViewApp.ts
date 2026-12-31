@@ -96,6 +96,25 @@ export function mountStudentViewApp(root: HTMLElement): void {
       return;
     }
 
+    if (msg.type === 'ANNOTATION_UPDATE') {
+      const svCanvas = document.getElementById('sv-annotation-canvas') as HTMLCanvasElement | null;
+      const stage = document.getElementById('sv-stage');
+      if (svCanvas && stage) {
+        svCanvas.classList.remove('hidden');
+        svCanvas.width = stage.clientWidth || window.innerWidth;
+        svCanvas.height = stage.clientHeight || window.innerHeight;
+        try {
+          const objects = JSON.parse(msg.annotationsJson || '[]');
+          void import('../../services/annotation/annotationRenderer').then(({ renderVectorCanvas }) => {
+            renderVectorCanvas(svCanvas, objects, true, null, true);
+          });
+        } catch {
+          // ignore invalid JSON
+        }
+      }
+      return;
+    }
+
     if (msg.type === 'LASER_UPDATE') {
       const laserEl = document.getElementById('sv-laser');
       if (laserEl) {

@@ -57,8 +57,17 @@ Baseline commit: `ac29c97`
   - Scoped Vocabulary & History tabs to active session by default with opt-in same-student view; `copyPublicSessionNotes` copies ONLY public notes when duplicating a session.
 - **Verification**: 0 files > 200 lines, `npm run lint` 0 errors, `npm test` 24/24 passing, `npm run build` succeeded in 4.50s.
 
+## Phase 3 — Professional PDF Annotation & Answer Reveal (Completed)
+- **Normalized Vector Engine (`src/services/annotation/`)**:
+  - Account-isolated IndexedDB (`Biblio3D_TutorFlow_Annotations_DB` via `libraryAnnotationsDatabaseName()`) storing per-session, per-page vector objects (`annotationDbService.ts`).
+  - Normalized `[0..1]` coordinate mapping relative to `#flipbook-book` (`annotationRenderer.ts`) so annotations stay locked to the PDF page across zoom, pan, Split View resize, and fullscreen.
+  - Tools: Pen, Highlighter, Line, Arrow, Rectangle, Circle, Text Box (`T`), Sticky Note, Answer Reveal, Eraser, 50-step Undo/Redo, Toggle Visibility (clean PDF view), Apple Pencil stylus-only mode.
+- **Interactive PDF Text Boxes & Answer Reveal (`annotationOverlays.ts`)**:
+  - Click anywhere with `T` to type Vietnamese/English/IPA directly on the PDF; supports drag-move, A−/A+, Bold, Duplicate, Delete, and 1-click `→Notes` transfer into Smart Notes.
+  - Numbered Answer Reveal covers (`#1, #2...`), 1-click toggle, Reveal All / Hide All, and Student View sync (`ANNOTATION_UPDATE` draws hidden covers cleanly).
+- **Verification**: 0 files > 200 lines, `npm run lint` 0 errors, `npm test` 28/28 passing, `npm run build` succeeded.
+
 ## Next Phases
-- **Phase 3**: PDF Annotation (Vector strokes, Text Box, Shapes, Sticky Notes, normalized page coordinates, Undo/Redo, Answer Reveal).
-- **Phase 4**: Teaching Interface Redesign (Workspaces, Contextual toolbar, Light/Dark mode, Audio Mini Player with A-B repeat & timestamps, Timer presets).
+- **Phase 4**: Teaching Interface Redesign (Workspaces, Light/Dark mode, Audio Mini Player with A-B repeat & timestamps, Timer presets).
 - **Phase 5**: Export & Cloud (End Lesson summary, Copy/MD/TXT/PDF/DOCX export excluding Private Notes, Firestore sync & Emulator rules tests).
 - **Phase 6**: Final QA & Responsive checks across viewports.

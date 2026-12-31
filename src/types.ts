@@ -33,7 +33,21 @@ export interface Book {
 
 export type CategoryFilter = 'all' | 'textbook' | 'exercise' | 'reference';
 
-export type AnnotationDrawingTool = 'none' | 'pencil' | 'highlighter' | 'line' | 'rect' | 'pen-red' | 'pen-blue' | 'eraser';
+export type AnnotationDrawingTool =
+  | 'none'
+  | 'pencil'
+  | 'highlighter'
+  | 'line'
+  | 'arrow'
+  | 'rect'
+  | 'circle'
+  | 'text'
+  | 'sticky'
+  | 'reveal'
+  | 'select'
+  | 'pen-red'
+  | 'pen-blue'
+  | 'eraser';
 
 declare global {
   interface Window {

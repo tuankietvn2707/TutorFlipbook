@@ -1,17 +1,13 @@
 import { appState } from '../../state/appState';
-import { getOrCreateActiveSession } from '../../services/lessons/lessonDbService';
-import { loadSmartNote, saveSmartNote } from '../../services/notes/notesDbService';
-import { clearEmergencyDraft, loadEmergencyDraft, saveEmergencyDraft } from '../../services/notes/notesDraftRecovery';
-import { loadOrMigrateBookLessonNote } from '../../services/notes/notesMigration';
-import { makeSessionNoteId } from '../../services/notes/notesQueryService';
+import { saveSmartNote } from '../../services/notes/notesDbService';
+import { clearEmergencyDraft, saveEmergencyDraft } from '../../services/notes/notesDraftRecovery';
 import { SmartNoteVersion } from '../../services/notes/notesTypes';
-import { showToast } from '../../utils/toast';
 import { getEditorEl } from './smartNotesEditor';
 import { setSaveStatusBadge, smartNotesState } from './smartNotesState';
-import {
-  clearStudentViewStage, refreshSessionsDropdown, syncStudentViewNotes,
-  syncStudentViewPage, updateSpreadPagePicker
-} from './smartNotesTabsController';
+import { syncStudentViewNotes } from './smartNotesTabsController';
+
+export { hydrateSmartNotesPrefsAndTemplates, restoreLatestNoteVersion } from './smartNotesHydrate';
+export { loadActiveScopedNote, loadSmartNoteForBook } from './smartNotesLoader';
 
 const AUTOSAVE_DELAY_MS = 400;
 const saveQueues = new Map<string, Promise<boolean>>();
@@ -43,7 +39,6 @@ export async function flushSmartNotesSave(snapshotReason?: SmartNoteVersion['rea
     return (await saveQueues.get(smartNotesState.activeNoteId)) ?? true;
   }
 
-  // Immutable snapshot for this exact save operation
   const snapshot = {
     noteId: smartNotesState.activeNoteId,
     bookId: smartNotesState.activeBookId,
@@ -70,7 +65,6 @@ export async function flushSmartNotesSave(snapshotReason?: SmartNoteVersion['rea
         snapshotReason
       );
 
-      // Only clear dirty/draft if user has NOT edited further during this async save
       if (
         smartNotesState.activeNoteId === snapshot.noteId &&
         smartNotesState.editGeneration === snapshot.editGeneration
@@ -80,7 +74,6 @@ export async function flushSmartNotesSave(snapshotReason?: SmartNoteVersion['rea
         clearEmergencyDraft(snapshot.noteId);
         setSaveStatusBadge('saved_local');
       } else if (smartNotesState.activeNoteId === snapshot.noteId) {
-        // Newer edits exist -> keep isDirty = true and schedule follow-up save
         scheduleSmartNotesAutosave();
       }
 
@@ -136,86 +129,3 @@ export function scheduleSmartNotesAutosave(): void {
     void flushSmartNotesSave();
   }, AUTOSAVE_DELAY_MS);
 }
-
-export async function loadActiveScopedNote(): Promise<void> {
-  const myLoadGen = ++smartNotesState.loadGeneration;
-  const bookId = smartNotesState.activeBookId;
-  if (!smartNotesState.activeSession || smartNotesState.activeSession.bookId !== bookId) {
-    smartNotesState.activeSession = await getOrCreateActiveSession(bookId);
-  }
-  if (myLoadGen !== smartNotesState.loadGeneration) return;
-
-  const scope = smartNotesState.activeTab === 'page' ? 'page' : 'lesson';
-  const pageNumber = scope === 'page' ? smartNotesState.selectedPageNoteNumber : undefined;
-  const noteId = makeSessionNoteId({
-    bookId,
-    sessionId: smartNotesState.activeSession.id,
-    visibility: smartNotesState.visibility,
-    scope,
-    pageNumber
-  });
-
-  smartNotesState.activeNoteId = noteId;
-  smartNotesState.lastClearedHtml = null;
-  document.getElementById('sn-btn-undo-clear')?.classList.add('hidden');
-
-  const editor = getEditorEl();
-  if (!editor) return;
-
-  try {
-    let rec = await loadSmartNote(noteId);
-    if (myLoadGen !== smartNotesState.loadGeneration) return;
-
-    if (!rec && scope === 'lesson' && smartNotesState.visibility === 'teaching' && smartNotesState.sessions.length <= 1) {
-      const legacy = await loadOrMigrateBookLessonNote(bookId);
-      if (myLoadGen !== smartNotesState.loadGeneration) return;
-      if (legacy?.html) {
-        rec = await saveSmartNote({ id: noteId, bookId, scope: 'lesson', html: legacy.html, migratedFromLegacy: true });
-      }
-    }
-    if (myLoadGen !== smartNotesState.loadGeneration) return;
-
-    // Recover emergency draft if newer than persisted IndexedDB record
-    const draft = loadEmergencyDraft(noteId);
-    const useDraft = Boolean(draft && draft.savedAt > (rec?.updatedAt || 0));
-    const htmlToLoad = useDraft ? draft!.html : (rec?.html || '');
-
-    smartNotesState.activeRecord = rec;
-    editor.innerHTML = htmlToLoad;
-    smartNotesState.isDirty = useDraft;
-    if (useDraft) {
-      showToast('♻️ Đã khôi phục bản nháp chưa lưu gần nhất');
-      scheduleSmartNotesAutosave();
-    } else {
-      setSaveStatusBadge(rec ? 'saved_local' : 'idle');
-    }
-
-    if (smartNotesState.visibility === 'teaching' && !smartNotesState.isTransitioningVisibility) {
-      smartNotesState.verifiedPublicSnapshot = {
-        bookId,
-        sessionId: smartNotesState.activeSession.id,
-        html: htmlToLoad
-      };
-      syncStudentViewNotes();
-    }
-  } catch (err: any) {
-    if (myLoadGen !== smartNotesState.loadGeneration) return;
-    setSaveStatusBadge('error', err?.message || 'Không thể tải ghi chú');
-  }
-}
-
-export async function loadSmartNoteForBook(bookId: string): Promise<void> {
-  if (smartNotesState.isDirty) {
-    const ok = await flushSmartNotesSave('autosave');
-    if (!ok) showToast('⚠️ Ghi chú cũ chưa lưu vào DB — đã giữ bản nháp khẩn cấp.');
-  }
-  clearStudentViewStage();
-  smartNotesState.activeBookId = bookId;
-  smartNotesState.selectedPageNoteNumber = appState.get('currentPage') || 1;
-  await refreshSessionsDropdown(bookId);
-  updateSpreadPagePicker();
-  await loadActiveScopedNote();
-  syncStudentViewPage();
-}
-
-export { hydrateSmartNotesPrefsAndTemplates, restoreLatestNoteVersion } from './smartNotesHydrate';

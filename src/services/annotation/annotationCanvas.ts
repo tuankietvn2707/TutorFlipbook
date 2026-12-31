@@ -1,187 +1,174 @@
-import { AnnotationDrawingTool } from '../../types';
-import { getAnnotationState } from './annotationState';
+import { loadPageAnnotations, savePageAnnotations } from './annotationDbService';
+import { renderInteractiveOverlays } from './annotationOverlays';
+import { attachVectorPointerHandlers } from './annotationPointer';
+import { renderVectorCanvas } from './annotationRenderer';
+import { AnnotationObject } from './annotationTypes';
+import { broadcastToStudentView, buildAnnotationUpdatePayload, isStudentViewOpen } from '../lessons/studentViewChannel';
+import { smartNotesState } from '../../components/smartNotes/smartNotesState';
 
-let isDrawing = false;
-let startX = 0;
-let startY = 0;
-let lastX = 0;
-let lastY = 0;
-let activePageKey = '';
-let shapeSnapshot: ImageData | null = null;
-const pageSnapshots = new Map<string, string>();
-const undoHistory = new Map<string, string[]>();
+const MAX_UNDO_STEPS = 50;
 
-function pushUndoSnapshot(canvas: HTMLCanvasElement): void {
-  if (!activePageKey || canvas.width <= 0 || canvas.height <= 0) return;
-  const stack = undoHistory.get(activePageKey) || [];
-  stack.push(canvas.toDataURL('image/png'));
-  if (stack.length > 15) stack.shift();
-  undoHistory.set(activePageKey, stack);
+let activeBookId = '';
+let activePageIndex = 0;
+let currentObjects: AnnotationObject[] = [];
+let undoStack: AnnotationObject[][] = [];
+let redoStack: AnnotationObject[][] = [];
+let annotationsVisible = true;
+let penOnlyMode = false;
+let saveTimer: number | null = null;
+
+function activeSessionId(): string {
+  return smartNotesState.activeSession?.id || 'default';
+}
+
+function getCanvas(): HTMLCanvasElement | null {
+  return document.getElementById('annotation-canvas') as HTMLCanvasElement | null;
+}
+
+function cloneObjects(list: AnnotationObject[]): AnnotationObject[] {
+  return JSON.parse(JSON.stringify(list));
+}
+
+function pushUndo(): void {
+  undoStack.push(cloneObjects(currentObjects));
+  if (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+  redoStack = [];
+}
+
+function broadcastAnnotations(): void {
+  if (!isStudentViewOpen()) return;
+  broadcastToStudentView(
+    buildAnnotationUpdatePayload({ annotationsJson: JSON.stringify(annotationsVisible ? currentObjects : []) })
+  );
+}
+
+function scheduleAnnotationSave(): void {
+  if (!activeBookId) return;
+  if (saveTimer) window.clearTimeout(saveTimer);
+  const bId = activeBookId;
+  const sId = activeSessionId();
+  const pIdx = activePageIndex;
+  const snapshot = cloneObjects(currentObjects);
+  saveTimer = window.setTimeout(() => {
+    void savePageAnnotations(bId, sId, pIdx, snapshot).catch(() => {});
+  }, 250);
+}
+
+function commitChange(): void {
+  redrawAll();
+  scheduleAnnotationSave();
+  broadcastAnnotations();
+}
+
+function redrawAll(): void {
+  const canvas = getCanvas();
+  if (!canvas) return;
+  renderVectorCanvas(canvas, currentObjects, annotationsVisible, null, false);
+  renderInteractiveOverlays(canvas, currentObjects, annotationsVisible, {
+    onUpdate: (id, patch) => {
+      pushUndo();
+      currentObjects = currentObjects.map(o => (o.id === id ? ({ ...o, ...patch } as AnnotationObject) : o));
+      commitChange();
+    },
+    onDelete: (id) => {
+      pushUndo();
+      currentObjects = currentObjects.filter(o => o.id !== id);
+      commitChange();
+    },
+    onDuplicate: (id) => {
+      const orig = currentObjects.find(o => o.id === id);
+      if (!orig || (orig.kind !== 'text' && orig.kind !== 'sticky')) return;
+      pushUndo();
+      currentObjects = [...currentObjects, { ...orig, id: `ann_${Date.now()}`, x: Math.min(0.85, orig.x + 0.03), y: Math.min(0.85, orig.y + 0.03) }];
+      commitChange();
+    }
+  });
+}
+
+export function setPenOnlyMode(enabled: boolean): void { penOnlyMode = enabled; }
+export function isPenOnlyMode(): boolean { return penOnlyMode; }
+export function areAnnotationsVisible(): boolean { return annotationsVisible; }
+
+export function toggleAnnotationsVisibility(): boolean {
+  annotationsVisible = !annotationsVisible;
+  redrawAll();
+  broadcastAnnotations();
+  return annotationsVisible;
+}
+
+export function revealAllAnswers(): void {
+  pushUndo();
+  currentObjects = currentObjects.map(o => (o.kind === 'reveal' ? { ...o, revealed: true } : o));
+  commitChange();
+}
+
+export function hideAllAnswers(): void {
+  pushUndo();
+  currentObjects = currentObjects.map(o => (o.kind === 'reveal' ? { ...o, revealed: false } : o));
+  commitChange();
 }
 
 export function clearAllAnnotations(): void {
-  const canvas = document.getElementById('annotation-canvas') as HTMLCanvasElement;
-  if (!canvas) return;
-  pushUndoSnapshot(canvas);
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.restore();
-  }
-  if (activePageKey) pageSnapshots.delete(activePageKey);
+  if (!currentObjects.length) return;
+  pushUndo();
+  currentObjects = [];
+  commitChange();
 }
 
 export function undoLastAnnotation(): boolean {
-  const canvas = document.getElementById('annotation-canvas') as HTMLCanvasElement;
-  if (!canvas || !activePageKey) return false;
-  const stack = undoHistory.get(activePageKey);
-  if (!stack || stack.length === 0) return false;
+  if (!undoStack.length) return false;
+  redoStack.push(cloneObjects(currentObjects));
+  currentObjects = undoStack.pop()!;
+  commitChange();
+  return true;
+}
 
-  const prevDataUrl = stack.pop()!;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return false;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const img = new Image();
-  img.onload = () => {
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    pageSnapshots.set(activePageKey, canvas.toDataURL('image/png'));
-  };
-  img.src = prevDataUrl;
+export function redoLastAnnotation(): boolean {
+  if (!redoStack.length) return false;
+  undoStack.push(cloneObjects(currentObjects));
+  currentObjects = redoStack.pop()!;
+  commitChange();
   return true;
 }
 
 export function switchAnnotationPage(bookId: string, pageIndex: number): void {
-  const canvas = document.getElementById('annotation-canvas') as HTMLCanvasElement;
-  const nextKey = `${bookId}:${pageIndex}`;
-  if (activePageKey === nextKey) return;
-
-  if (canvas && activePageKey && canvas.width > 0 && canvas.height > 0) {
-    pageSnapshots.set(activePageKey, canvas.toDataURL('image/png'));
-  }
-
-  activePageKey = nextKey;
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  const saved = pageSnapshots.get(nextKey);
-  if (saved) {
-    const img = new Image();
-    img.onload = () => ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    img.src = saved;
-  }
+  activeBookId = bookId;
+  activePageIndex = pageIndex;
+  undoStack = [];
+  redoStack = [];
+  currentObjects = [];
+  redrawAll();
+  void loadPageAnnotations(bookId, activeSessionId(), pageIndex).then(rec => {
+    if (activeBookId !== bookId || activePageIndex !== pageIndex) return;
+    currentObjects = rec?.objects || [];
+    redrawAll();
+    broadcastAnnotations();
+  }).catch(() => {});
 }
 
 export function resizeAnnotationCanvas(): void {
-  const canvas = document.getElementById('annotation-canvas') as HTMLCanvasElement;
+  const canvas = getCanvas();
   const stage = document.getElementById('reader-stage');
   const readerContainer = document.getElementById('view-reader-container');
   if (!canvas || !stage) return;
   if (readerContainer && readerContainer.classList.contains('hidden')) return;
-
   const width = stage.clientWidth || window.innerWidth;
   const height = stage.clientHeight || window.innerHeight;
   if (width <= 0 || height <= 0) return;
-
   if (canvas.width !== width || canvas.height !== height) {
-    const temp = document.createElement('canvas');
-    temp.width = canvas.width;
-    temp.height = canvas.height;
-    const tempCtx = temp.getContext('2d');
-    if (tempCtx && canvas.width > 0 && canvas.height > 0) tempCtx.drawImage(canvas, 0, 0);
-
     canvas.width = width;
     canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (ctx && temp.width > 0 && temp.height > 0) ctx.drawImage(temp, 0, 0, width, height);
   }
-}
-
-function configureStrokeStyle(ctx: CanvasRenderingContext2D, tool: AnnotationDrawingTool): void {
-  const { inkColor, strokeSize } = getAnnotationState();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  if (tool === 'highlighter') {
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.42)';
-    ctx.fillStyle = 'rgba(250, 204, 21, 0.42)';
-    ctx.lineWidth = strokeSize * 6;
-  } else if (tool === 'eraser') {
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.lineWidth = 28;
-  } else {
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.strokeStyle = inkColor;
-    ctx.fillStyle = inkColor;
-    ctx.lineWidth = strokeSize;
-  }
+  redrawAll();
 }
 
 export function setupCanvasDrawing(canvas: HTMLCanvasElement): void {
-  const ctx = canvas.getContext('2d');
-  const coords = (e: PointerEvent) => {
-    const r = canvas.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
-  };
-
-  canvas.addEventListener('pointerdown', (e: PointerEvent) => {
-    const { currentDrawingTool, strokeSize } = getAnnotationState();
-    if (currentDrawingTool === 'none' || !ctx) return;
-    pushUndoSnapshot(canvas);
-    isDrawing = true;
-    try { canvas.setPointerCapture(e.pointerId); } catch {}
-    const pt = coords(e);
-    startX = pt.x; startY = pt.y; lastX = pt.x; lastY = pt.y;
-
-    if (currentDrawingTool === 'line' || currentDrawingTool === 'rect') {
-      shapeSnapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    } else {
-      ctx.beginPath();
-      configureStrokeStyle(ctx, currentDrawingTool);
-      const r = currentDrawingTool === 'highlighter' ? strokeSize * 3 : currentDrawingTool === 'eraser' ? 14 : strokeSize / 2;
-      ctx.arc(lastX, lastY, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
+  attachVectorPointerHandlers(canvas, {
+    isPenOnly: () => penOnlyMode,
+    areVisible: () => annotationsVisible,
+    getObjects: () => currentObjects,
+    setObjects: (next) => { currentObjects = next; },
+    pushUndo,
+    commitChange
   });
-
-  canvas.addEventListener('pointermove', (e: PointerEvent) => {
-    const { currentDrawingTool } = getAnnotationState();
-    if (!isDrawing || currentDrawingTool === 'none' || !ctx) return;
-    const pt = coords(e);
-
-    if ((currentDrawingTool === 'line' || currentDrawingTool === 'rect') && shapeSnapshot) {
-      ctx.putImageData(shapeSnapshot, 0, 0);
-      ctx.beginPath();
-      configureStrokeStyle(ctx, currentDrawingTool);
-      if (currentDrawingTool === 'line') {
-        ctx.moveTo(startX, startY);
-        ctx.lineTo(pt.x, pt.y);
-      } else {
-        ctx.rect(startX, startY, pt.x - startX, pt.y - startY);
-      }
-      ctx.stroke();
-    } else {
-      ctx.beginPath();
-      ctx.moveTo(lastX, lastY);
-      ctx.lineTo(pt.x, pt.y);
-      configureStrokeStyle(ctx, currentDrawingTool);
-      ctx.stroke();
-      lastX = pt.x; lastY = pt.y;
-    }
-  });
-
-  const endStroke = (e: PointerEvent) => {
-    if (!isDrawing) return;
-    isDrawing = false;
-    shapeSnapshot = null;
-    if (activePageKey && canvas.width > 0 && canvas.height > 0) {
-      pageSnapshots.set(activePageKey, canvas.toDataURL('image/png'));
-    }
-    try { if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); } catch {}
-  };
-  canvas.addEventListener('pointerup', endStroke);
-  canvas.addEventListener('pointercancel', endStroke);
 }

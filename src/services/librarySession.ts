@@ -41,6 +41,12 @@ export function libraryLessonsDatabaseName(): string {
   return boundKey ? base + ':' + boundKey : base;
 }
 
+export function libraryAnnotationsDatabaseName(): string {
+  assertLibrarySession();
+  const base = 'Biblio3D_TutorFlow_Annotations_DB';
+  return boundKey ? base + ':' + boundKey : base;
+}
+
 export function scopedNotesKey(bookId: string): string {
   assertLibrarySession();
   return 'biblio_lesson_notes_' + (boundKey ? boundKey + ':' : '') + bookId;

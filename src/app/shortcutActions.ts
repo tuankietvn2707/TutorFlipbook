@@ -26,6 +26,13 @@ export function handleToolToggleKey(key: string, code: string): boolean {
     return true;
   }
 
+  if (key === 't' || code === 'KeyT') {
+    const state = getAnnotationState();
+    setDrawingTool(state.currentDrawingTool === 'text' ? 'none' : 'text');
+    showToast(state.currentDrawingTool === 'text' ? 'Đã tắt Text Box' : '🔤 Bấm lên trang PDF để tạo Text Box [T]');
+    return true;
+  }
+
   if (key === 'e' || key === '3' || code === 'KeyE' || code === 'Digit3' || code === 'Numpad3') {
     const state = getAnnotationState();
     setDrawingTool(state.currentDrawingTool === 'eraser' ? 'none' : 'eraser');

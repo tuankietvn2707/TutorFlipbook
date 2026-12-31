@@ -1,52 +1,59 @@
 import { appState } from '../../state/appState';
 import {
-  setDrawingTool,
-  setInkColor,
-  setStrokeSize,
-  toggleLaser,
-  toggleSpotlight,
-  cycleSpotlightRadius,
-  clearAllAnnotations,
-  undoLastAnnotation,
-  getAnnotationState
+  clearAllAnnotations, cycleSpotlightRadius, getAnnotationState, hideAllAnswers,
+  isPenOnlyMode, redoLastAnnotation, revealAllAnswers, setDrawingTool,
+  setInkColor, setPenOnlyMode, setStrokeSize, toggleAnnotationsVisibility,
+  toggleLaser, toggleSpotlight, undoLastAnnotation
 } from '../../services/annotationService';
 import { showToast } from '../../utils/toast';
 import { ToolbarCallbacks, updateZoomCheckmarks } from './topToolbarListeners';
 
 export function setupBottomToolbarListeners(callbacks: ToolbarCallbacks): void {
+  const toggleTool = (tool: Parameters<typeof setDrawingTool>[0]) => {
+    const state = getAnnotationState();
+    setDrawingTool(state.currentDrawingTool === tool ? 'none' : tool);
+  };
+
   document.getElementById('btn-tool-none')?.addEventListener('click', () => {
     setDrawingTool('none');
     showToast('🖱️ Đã chuyển về Con trỏ lật trang');
   });
-
-  document.getElementById('btn-tool-pencil')?.addEventListener('click', () => {
-    const state = getAnnotationState();
-    setDrawingTool(state.currentDrawingTool === 'pencil' ? 'none' : 'pencil');
-  });
-
-  document.getElementById('btn-tool-highlighter')?.addEventListener('click', () => {
-    const state = getAnnotationState();
-    setDrawingTool(state.currentDrawingTool === 'highlighter' ? 'none' : 'highlighter');
-  });
-
-  document.getElementById('btn-tool-line')?.addEventListener('click', () => {
-    const state = getAnnotationState();
-    setDrawingTool(state.currentDrawingTool === 'line' ? 'none' : 'line');
-  });
-
-  document.getElementById('btn-tool-rect')?.addEventListener('click', () => {
-    const state = getAnnotationState();
-    setDrawingTool(state.currentDrawingTool === 'rect' ? 'none' : 'rect');
-  });
-
-  document.getElementById('btn-tool-eraser')?.addEventListener('click', () => {
-    const state = getAnnotationState();
-    setDrawingTool(state.currentDrawingTool === 'eraser' ? 'none' : 'eraser');
-  });
+  document.getElementById('btn-tool-pencil')?.addEventListener('click', () => toggleTool('pencil'));
+  document.getElementById('btn-tool-highlighter')?.addEventListener('click', () => toggleTool('highlighter'));
+  document.getElementById('btn-tool-text')?.addEventListener('click', () => toggleTool('text'));
+  document.getElementById('btn-tool-sticky')?.addEventListener('click', () => toggleTool('sticky'));
+  document.getElementById('btn-tool-line')?.addEventListener('click', () => toggleTool('line'));
+  document.getElementById('btn-tool-arrow')?.addEventListener('click', () => toggleTool('arrow'));
+  document.getElementById('btn-tool-rect')?.addEventListener('click', () => toggleTool('rect'));
+  document.getElementById('btn-tool-circle')?.addEventListener('click', () => toggleTool('circle'));
+  document.getElementById('btn-tool-reveal')?.addEventListener('click', () => toggleTool('reveal'));
+  document.getElementById('btn-tool-eraser')?.addEventListener('click', () => toggleTool('eraser'));
 
   document.getElementById('btn-tool-undo')?.addEventListener('click', () => {
-    const undone = undoLastAnnotation();
-    showToast(undone ? '↩️ Đã hoàn tác nét vẽ' : 'Không còn nét vẽ để hoàn tác');
+    showToast(undoLastAnnotation() ? '↩️ Đã hoàn tác chú thích' : 'Không còn thao tác để hoàn tác');
+  });
+  document.getElementById('btn-tool-redo')?.addEventListener('click', () => {
+    showToast(redoLastAnnotation() ? '↪️ Đã làm lại chú thích' : 'Không còn thao tác để làm lại');
+  });
+  document.getElementById('btn-tool-visibility')?.addEventListener('click', () => {
+    const visible = toggleAnnotationsVisibility();
+    showToast(visible ? '👁 Đã hiện chú thích trên trang' : '🙈 Đã ẩn toàn bộ chú thích (xem trang PDF sạch)');
+  });
+  document.getElementById('btn-reveal-all')?.addEventListener('click', () => {
+    revealAllAnswers();
+    showToast('✓ Đã hiện tất cả đáp án trên trang');
+  });
+  document.getElementById('btn-hide-all')?.addEventListener('click', () => {
+    hideAllAnswers();
+    showToast('🔒 Đã che lại tất cả đáp án trên trang');
+  });
+  document.getElementById('btn-pen-only')?.addEventListener('click', () => {
+    const next = !isPenOnlyMode();
+    setPenOnlyMode(next);
+    const btn = document.getElementById('btn-pen-only');
+    btn?.classList.toggle('bg-blue-600', next);
+    btn?.classList.toggle('text-white', next);
+    showToast(next ? '✏️ Chế độ chỉ vẽ bằng bút (Apple Pencil)' : 'Đã tắt chế độ chỉ vẽ bằng bút');
   });
 
   document.querySelectorAll('.ink-color-swatch').forEach(el => {
@@ -68,18 +75,13 @@ export function setupBottomToolbarListeners(callbacks: ToolbarCallbacks): void {
   document.getElementById('btn-bottom-curtain')?.addEventListener('click', () => callbacks.onToggleCurtain?.());
 
   document.getElementById('btn-laser')?.addEventListener('click', () => {
-    const active = toggleLaser();
-    showToast(active ? '🔴 Đã bật con trỏ Laser [L]' : 'Đã tắt con trỏ Laser');
+    showToast(toggleLaser() ? '🔴 Đã bật con trỏ Laser [L]' : 'Đã tắt con trỏ Laser');
   });
-
   document.getElementById('btn-spotlight')?.addEventListener('click', () => {
-    const active = toggleSpotlight();
-    showToast(active ? '💡 Đã bật Đèn rọi Spotlight [S]' : 'Đã tắt Đèn rọi Spotlight');
+    showToast(toggleSpotlight() ? '💡 Đã bật Đèn rọi Spotlight [S]' : 'Đã tắt Đèn rọi Spotlight');
   });
-
   document.getElementById('btn-spotlight')?.addEventListener('dblclick', () => {
-    const r = cycleSpotlightRadius();
-    showToast(`💡 Kích thước Spotlight: ${r}px`);
+    showToast(`💡 Kích thước Spotlight: ${cycleSpotlightRadius()}px`);
   });
 
   document.getElementById('btn-bottom-pan')?.addEventListener('click', () => {
@@ -92,12 +94,12 @@ export function setupBottomToolbarListeners(callbacks: ToolbarCallbacks): void {
       btn.classList.toggle('ring-amber-400', active);
       btn.classList.toggle('text-slate-600', !active);
     }
-    showToast(active ? '✋ Đã bật Bàn tay kéo trang [H]' : 'Đã tắt Bàn tay kéo trang');
+    showToast(active ? '✋ Đã bật Bàn tay kéo trang [V]' : 'Đã tắt Bàn tay kéo trang');
   });
 
   document.getElementById('btn-tool-clear')?.addEventListener('click', () => {
     clearAllAnnotations();
-    showToast('🗑️ Đã xóa sạch nét vẽ trên trang [C]');
+    showToast('🗑️ Đã xóa sạch chú thích trên trang — bấm Hoàn tác [U] nếu xóa nhầm');
   });
 
   document.getElementById('btn-bottom-confetti')?.addEventListener('click', callbacks.onTriggerConfetti);
@@ -108,14 +110,12 @@ export function setupBottomToolbarListeners(callbacks: ToolbarCallbacks): void {
     const topNum = document.getElementById('top-page-num');
     if (topNum) topNum.innerText = String(page);
   });
-
   appState.subscribe('totalPages', (total) => {
     const label = document.getElementById('total-pages-label');
     if (label) label.innerText = String(total);
     const topTotal = document.getElementById('top-total-pages');
     if (topTotal) topTotal.innerText = String(total);
   });
-
   appState.subscribe('zoomLevel', (zoom) => {
     const label = document.getElementById('top-zoom-label');
     if (label) label.innerText = `${Math.round(zoom * 100)}%`;
