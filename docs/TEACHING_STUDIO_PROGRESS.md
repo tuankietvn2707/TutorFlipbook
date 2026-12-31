@@ -67,7 +67,15 @@ Baseline commit: `ac29c97`
   - Numbered Answer Reveal covers (`#1, #2...`), 1-click toggle, Reveal All / Hide All, and Student View sync (`ANNOTATION_UPDATE` draws hidden covers cleanly).
 - **Verification**: 0 files > 200 lines, `npm run lint` 0 errors, `npm test` 28/28 passing, `npm run build` succeeded.
 
+## Phase 4 — Teaching Interface Redesign, Workspaces & Audio (Completed)
+- **Teaching Workspace Presets (`workspacePresets.ts`)**:
+  - Added 5 instant layout presets in top bar (`Teaching 70/30`, `Reading 100%`, `Listening`, `Writing 55/45`, `Whiteboard`) that switch smoothly without reloading PDF or interrupting audio.
+  - Added Light Mode / Dark Mode toggle (`studioTheme.css`, persisted in `localStorage`) and Whiteboard pattern classes (`lined`, `grid`, `dots`, `dark`).
+- **Audio & Timer Upgrades**:
+  - Added `+Mốc` (`#btn-audio-insert-ts`) in Media Dock to insert clickable `[Track – MM:SS]` timestamp pills into Smart Notes (`smartNotesAudioTs.ts`) that jump & play the exact audio position on click.
+  - Upgraded Timer (`timerWidget.ts`) with `30s, 1p, 2p, 3p, 5p, 10p` presets and live `TIMER_UPDATE` broadcast to Student View.
+  - Added `Kết thúc` (`#btn-end-lesson`) entry point in top bar for Phase 5.
+
 ## Next Phases
-- **Phase 4**: Teaching Interface Redesign (Workspaces, Light/Dark mode, Audio Mini Player with A-B repeat & timestamps, Timer presets).
-- **Phase 5**: Export & Cloud (End Lesson summary, Copy/MD/TXT/PDF/DOCX export excluding Private Notes, Firestore sync & Emulator rules tests).
-- **Phase 6**: Final QA & Responsive checks across viewports.
+- **Phase 5**: End Lesson, Export (Copy/MD/TXT/PDF/DOCX excluding Private Notes) & Firebase Cloud Sync + Firestore Rules Emulator tests.
+- **Phase 6**: Final QA, multi-viewport browser checks, screenshots & Vercel Preview verification.

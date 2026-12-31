@@ -20,6 +20,7 @@ import {
   toggleNotesDockSide
 } from './smartNotesLayout';
 import { flushSmartNotesSave, restoreLatestNoteVersion } from './smartNotesPersistence';
+import { handleAudioTimestampClick, insertCurrentAudioTimestampIntoNotes } from './smartNotesAudioTs';
 import { smartNotesState } from './smartNotesState';
 
 function renderCustomTemplatesList(): void {
@@ -178,5 +179,12 @@ export function setupSmartNotesToolbarListeners(): void {
       smartNotesState.customTemplates = await listCustomTemplates();
       renderCustomTemplatesList();
     }
+  });
+
+  document.getElementById('btn-audio-insert-ts')?.addEventListener('click', () => {
+    insertCurrentAudioTimestampIntoNotes();
+  });
+  editor.addEventListener('click', (e) => {
+    handleAudioTimestampClick(e.target as HTMLElement);
   });
 }
