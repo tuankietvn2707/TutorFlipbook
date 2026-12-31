@@ -86,5 +86,17 @@ Baseline commit: `ac29c97`
   - Revision/timestamp conflict protection (`conflict_remote_newer` never overwrites newer remote data), tombstone support (`deletedAt`), and strict `assertLibrarySession()` checks.
   - Updated `firestore.rules` locally via `firestore-rules-author` (NOT deployed to production).
 
-## Next Phase
-- **Phase 6**: Final QA, multi-viewport browser checks, screenshots, Firestore Emulator check & Vercel Preview verification.
+## Phase 6 — Final QA & Preview Verification (Completed)
+- **Automated Verification**:
+  - Strict file-size check: **0 files > 200 lines** across `src/`.
+  - `npm run lint` (`tsc --noEmit`): **0 errors**.
+  - `npm test`: **30 / 30 tests PASS** (`local`, `smartNotes`, `lessons`, `phase25Safety`, `annotations`, `export`).
+  - `npm run build`: succeeded in **4.58s**.
+- **Live Browser QA (`http://localhost:3000`)**:
+  - Verified 10/10 flows: 2-page PDF reader, Smart Notes Split View, Vietnamese + IPA typing & autosave (`✓ Đã lưu trên máy`), Private Notes isolation + screen-share warning, `Từ vựng` tab extraction, End Lesson export preview excluding Private Notes, Dark Mode toggle, PDF Text Box placement, responsive viewports (`1440×900`, `1366×768`, `1024×768` iPad landscape — zero page-level overflow), and isolated Student View (`?studentView=1&channel=...`, 0 console errors).
+- **Blockers / Environment Notes**:
+  - Firestore Emulator jar is not pre-installed in this container and no `FIREBASE_TOKEN` is configured, so `npm run test:cloud` with the emulator should be run locally against `firestore.rules` before any production rules deploy.
+  - `bun` in this VM is v1.2.14 (while `bun.lock` uses Bun 1.5 lockfileVersion 2), so dependencies were installed without modifying `bun.lock`.
+- **Vercel Preview**:
+  - Branch `feature/teaching-studio-v2` deployed cleanly on Vercel Preview: `https://tutor-flipbook-9sqqzdli4-tuankens-projects.vercel.app`
+  - **NOT merged to `main`, NOT deployed to production, and `firestore.rules` NOT deployed to production.**
