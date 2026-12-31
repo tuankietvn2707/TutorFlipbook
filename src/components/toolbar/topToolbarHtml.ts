@@ -47,9 +47,9 @@ export function renderTopToolbarHtml(): string {
         <span class="hidden md:inline">Đếm giờ</span>
       </button>
 
-      <button id="btn-top-notes" type="button" class="h-8 px-2 rounded-lg text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 flex items-center gap-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap" title="Bảng từ vựng & Ghi chú bài giảng">
+      <button id="btn-top-notes" type="button" class="h-8 px-2 rounded-lg text-slate-600 hover:text-blue-700 hover:bg-blue-50 flex items-center gap-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap" title="Mở/Đóng Bảng ghi chú giảng dạy [N]">
         <i data-lucide="notebook-pen" class="w-3.5 h-3.5"></i>
-        <span class="hidden md:inline">Từ vựng</span>
+        <span class="hidden md:inline">Ghi chú</span>
       </button>
 
       <button id="btn-top-scoreboard" type="button" class="h-8 px-2 rounded-lg text-slate-600 hover:text-amber-700 hover:bg-amber-50 flex items-center gap-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap" title="Bảng điểm & Gọi tên ngẫu nhiên">

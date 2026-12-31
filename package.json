@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "node --experimental-test-module-mocks --import tsx --test tests/local.test.mjs",
+    "test": "node --experimental-test-module-mocks --import tsx --test tests/local.test.mjs tests/smartNotes.test.mjs",
     "test:cloud": "node --experimental-test-module-mocks --import tsx --test tests/cloud.test.mjs"
   },
   "dependencies": {

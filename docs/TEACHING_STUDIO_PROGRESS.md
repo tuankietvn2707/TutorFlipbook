@@ -1,0 +1,39 @@
+# TutorFlipbook Teaching Studio v2 — Progress Log
+
+Branch: `feature/teaching-studio-v2`
+Baseline commit: `ac29c97`
+
+## Phase 0 — Audit & Baseline (Completed)
+- Verified clean working tree on `main` at `ac29c97` and created branch `feature/teaching-studio-v2`.
+- Fixed Node 22 compatibility in `tests/session.mjs` (`exports` -> standard `namedExports` in `mock.module`).
+- Baseline checks passed: `npm run lint` (0 errors), `npm test` (9/9 local tests), `npm run build` (5.13s, main bundle 83.80 kB gzip).
+- Note: Firestore Emulator jar is not pre-installed in this VM; `test:cloud` will be run with Firebase CLI emulator in Phase 5.
+
+## Phase 1 — Smart Notes (Completed)
+- **Local-first Storage & Migration (`src/services/notes/`)**:
+  - Account-isolated IndexedDB (`Biblio3D_TutorFlow_Notes_DB` scoped by `libraryNotesDatabaseName()` in `src/services/librarySession.ts`) completely separated from PDF/audio IndexedDB.
+  - Safe HTML sanitizer (`notesSanitizer.ts`), rolling 15-version history & restore (`notesDbService.ts`), prefs & custom templates (`notesPrefsDb.ts`), idempotent legacy `localStorage` migration (`notesMigration.ts`).
+  - 7 built-in English Teaching Templates (`notesTemplates.ts`: Vocabulary, Quick Vocab, Grammar, Error Correction, Speaking Feedback, Homework, Lesson Summary) + custom template CRUD.
+  - Grouped IPA Picker data & semantic teaching color palettes (`ipaData.ts`).
+- **Rich Text Editor & Flexible Layout (`src/components/smartNotes/`)**:
+  - Split View (dock left/right, rAF drag resizer), Floating Notes (rAF drag/resize, opacity slider, minimize to pill), Whiteboard mode (full stage + 1-click "Quay lại PDF").
+  - Formatting toolbar + Floating selection toolbar, Bold/Italic/Underline/Strike, teaching colors & highlights, align, lists, checklist, simple table, undo/redo, clean paste, font size 12–48px, quick share zoom (24px), line spacing, IPA picker with recently used list.
+  - Slash commands (`/vocab`, `/qvocab`, `/grammar`, `/fix`, `/speak`, `/hw`, `/summary`) and `Tab` field jumping inside templates.
+  - Vietnamese IME (Telex/VNI/macOS) composition guards (`compositionstart`/`compositionend`/`isComposing`).
+  - 400ms debounced autosave + immediate flush on page/book switch & beforeunload + clear backup & 1-click restore.
+- **Safe Keyboard Shortcuts**:
+  - Added `N` (Notes), `W` (Whiteboard), `H` (Highlighter), `V` (Pan Hand), kept `G` (Thumbnails), updated `ShortcutsModal`.
+  - Strictly blocked global shortcuts (`Space`, `Delete`, `Backspace`, etc.) while typing in inputs, textareas, `contenteditable`, or during IME composition.
+- **Verification**:
+  - 0 files over 200 lines across `src/`.
+  - `npm run lint`: 0 errors.
+  - `npm test`: 15/15 passing (9 baseline + 6 Smart Notes tests).
+  - `npm run build`: succeeded in 5.04s (main JS gzip 98.07 kB, +14.27 kB).
+  - Live browser verification at `http://localhost:3000`: 0 runtime console errors; verified PDF upload, Split View, Vietnamese typing + Space isolation, IPA insertion, Vocabulary template insertion, `✓ Đã lưu trên máy`, Floating mode, Whiteboard mode, and return to PDF.
+
+## Next Phases
+- **Phase 2**: Lesson Management (Account -> Book -> Student/Class -> Lesson Session, Lesson/Page/Vocab/History tabs, Private Notes, BroadcastChannel Student View).
+- **Phase 3**: PDF Annotation (GoodNotes-style vector strokes, Text Box, Shapes, Sticky Notes, normalized page coordinates, Undo/Redo, Answer Reveal).
+- **Phase 4**: Teaching Interface Redesign (Apple-inspired EdTech polish, Light/Dark mode, Audio Mini Player with A-B repeat & timestamp links, Timer presets, Focus Mode).
+- **Phase 5**: Export & Cloud (End Lesson summary, Copy/Markdown/PDF/DOCX export excluding Private Notes, Firestore sync & Emulator rules tests).
+- **Phase 6**: Final QA & Responsive checks across viewports.

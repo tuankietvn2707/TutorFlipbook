@@ -11,7 +11,7 @@ connectFirestoreEmulator(db, '127.0.0.1', 18080, {
   mockUserToken: {sub: user.uid, email: user.email, email_verified: true}
 });
 mock.module('../src/services/firebase/firebaseClient.ts', {
-  exports: {auth, db, withTimeout: p => p, googleProvider: null}
+  namedExports: {auth, db, withTimeout: p => p, googleProvider: null}
 });
 
 globalThis.window = globalThis;
