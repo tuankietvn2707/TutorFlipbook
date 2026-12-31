@@ -24,10 +24,10 @@ export function renderSmartNotesHtml(): string {
   <aside id="widget-teaching-notes" class="hidden sn-panel bg-white border-slate-200 flex flex-col overflow-hidden select-none" data-mode="split">
     
     <!-- Header Bar (Draggable in Floating Mode) -->
-    <div id="sn-panel-header" class="px-3 py-2 border-b border-slate-200 flex items-center justify-between gap-1.5 bg-[#F6F8FC] shrink-0">
+    <div id="sn-panel-header" class="px-2.5 py-2 border-b border-slate-200 flex items-center justify-between gap-1 bg-[#F6F8FC] shrink-0">
       <div class="flex items-center gap-1.5 min-w-0">
         <i data-lucide="notebook-pen" class="w-4 h-4 text-[#2563EB] shrink-0"></i>
-        <span class="text-xs font-bold text-[#172033] truncate">Teaching Notes</span>
+        <span class="text-xs font-bold text-[#172033] whitespace-nowrap"><span class="hidden xl:inline">Teaching </span>Notes</span>
       </div>
 
       <div class="flex items-center gap-0.5 shrink-0">
@@ -139,6 +139,9 @@ export function renderSmartNotesHtml(): string {
         <button type="button" id="sn-btn-undo-clear" class="hidden text-[11px] font-bold text-blue-600 hover:underline cursor-pointer shrink-0">Khôi phục</button>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" id="sn-btn-cloud-sync" class="w-7 h-7 rounded-lg hover:bg-blue-50 text-slate-500 hover:text-blue-600 flex items-center justify-center cursor-pointer" title="Đồng bộ ghi chú & chú thích lên Cloud">
+          <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+        </button>
         <button type="button" id="sn-btn-versions" class="w-7 h-7 rounded-lg hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer" title="Khôi phục bản lưu trước">
           <i data-lucide="history" class="w-3.5 h-3.5"></i>
         </button>

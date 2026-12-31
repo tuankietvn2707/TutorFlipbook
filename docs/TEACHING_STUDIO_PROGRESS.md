@@ -100,3 +100,35 @@ Baseline commit: `ac29c97`
 - **Vercel Preview**:
   - Branch `feature/teaching-studio-v2` deployed cleanly on Vercel Preview: `https://tutor-flipbook-9sqqzdli4-tuankens-projects.vercel.app`
   - **NOT merged to `main`, NOT deployed to production, and `firestore.rules` NOT deployed to production.**
+
+## Phase 7 — Data Integrity, Real Cloud Sync & Production Readiness (Completed)
+- **P0.1 — Smart Notes Cloud ID Preservation (`studioChunkCodec.ts`, `firebaseStudioSync.ts`, `notesTypes.ts`)**:
+  - Separated canonical local ID (`canonicalId`) from deterministic 128-bit collision-free Firestore doc ID (`canonicalToDocId`).
+  - Explicitly persisted `canonicalId`, `bookId`, `sessionId`, `visibility`, `scope`, and `pageNumber` on cloud manifests; privacy checks use explicit `visibility` (`isPrivateNoteRecord`) instead of parsing ID strings.
+- **P0.2 — Zero Silent Truncation & Verified UTF-8 Chunking (`studioChunkCodec.ts`, `firebaseStudioSync.ts`, `firebaseStudioAnnotationSync.ts`)**:
+  - Removed all `.slice()` truncation on annotation JSON, HTML, and plainText.
+  - Added codepoint-safe UTF-8 chunking with 64-bit payload checksum, `totalBytes`, `chunkCount`, and revision-scoped chunk docs (`r<rev>_c<idx>`).
+  - Uploads all chunks BEFORE atomic Firestore `runTransaction` manifest publish; verifies full reassembly + checksum on download and fails closed preserving the last good local copy.
+- **P0.3 — Cross-Student Annotation Isolation (`annotationCanvas.ts`, `annotationSaveQueue.ts`, `smartNotesLoader.ts`, `annotationDbService.ts`)**:
+  - Replaced mutable session lookups with immutable `AnnotationContext` (`bookId`, `sessionId`, `pageIndex`); rejected empty `sessionId`.
+  - `switchAnnotationContext()` flushes the previous context, immediately clears displayed canvas/overlays, resets undo/redo, and guards async loads with `loadGen`/`editGen` tokens.
+- **P0.4 — Per-Context Serialized Annotation Save Queue (`annotationSaveQueue.ts`, `annotationCanvas.ts`, `viewRouter.ts`)**:
+  - Replaced single global 250ms debounce timer with per-context debounce timers and serialized write queues; never cancels previous page's pending save.
+  - Flushes on page/book/session switch, reader exit (`viewRouter.ts`), `visibilitychange`, and `pagehide`; surfaces errors instead of swallowing them.
+- **P0.5 — End-to-End Studio Cloud Sync (`studioSyncQueue.ts`, `firebaseStudioMetaSync.ts`, `firestore.rules`, `smartNotesPersistence.ts`)**:
+  - Wired persistent pending sync queue with exponential backoff retry, `online`/`offline` listeners, pull on book open, push after local save, manual sync button (`#sn-btn-cloud-sync`), and live Vietnamese status badges (`Đã lưu trên máy`, `Đang đồng bộ`, `Đã đồng bộ`, `Đang ngoại tuyến`, `Đồng bộ thất bại`, `Có xung đột cần xử lý`).
+  - Covers Students, Lesson Sessions, Public/Private Notes, Page Notes, Vector Annotations, Answer Reveal, Custom Templates, and Teaching Preferences without touching PDF/Audio sync.
+  - Pre-upload revision check + Firestore transaction compare-and-set prevents stale overwrites; `firestore.rules` updated locally via `firestore-rules-author` (NOT deployed to production).
+- **P1 — Student View & Real OOXML DOCX Export (`StudentViewApp.ts`, `smartNotesTabsController.ts`, `docxBuilder.ts`, `EndLessonModal.ts`)**:
+  - `STUDENT_READY` now immediately syncs page, public notes, annotations, and Answer Reveal; `CLEAR_STAGE` wipes pages, canvas, notes, timer, and laser.
+  - Student View renders Text Boxes, Sticky Notes, Pen, Highlighter, Shapes, and Answer Reveal aligned to rendered PDF rect.
+  - Built pure TypeScript OOXML `.docx` ZIP archive generator (`docxBuilder.ts`) with full UTF-8 Vietnamese + IPA support; `EndLessonModal.ts` verifies `flushSmartNotesSave()` and applies edited Preview text consistently across all export formats while strictly excluding Private Notes.
+- **P2 — Responsive Polish (`smartNotesHtml.ts`)**:
+  - Fixed iPad `1024×768` `"Teaching Notes"` header truncation (`<span class="hidden xl:inline">Teaching </span>Notes`).
+- **Verification**:
+  - Strict 200-line file check across `src/`: **PASS (0 files > 200 lines)**.
+  - `npm run lint`: **PASS (0 errors)**.
+  - `npm test`: **35 / 35 PASS** (30 existing + 5 Phase 7 regression tests in `tests/phase7Integrity.test.mjs`).
+  - `npm run test:cloud` on real Firestore Emulator (`demo-tutorflipbook`, `127.0.0.1:18080`, `--rules firestore.rules`): **14 / 14 PASS** (10 existing + 4 Phase 7 cloud tests in `tests/cloudStudio.test.mjs`).
+  - `npm run build`: **PASS** (`built in 6.15s`).
+

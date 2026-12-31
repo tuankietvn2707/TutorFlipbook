@@ -1,8 +1,9 @@
 import { escapeHtml, sanitizeNoteHtml } from '../../services/notes/notesSanitizer';
 import {
-  StudentViewPayload,
-  subscribeIsolatedStudentView
+  StudentViewPayload, subscribeIsolatedStudentView
 } from '../../services/lessons/studentViewChannel';
+import { AnnotationObject } from '../../services/annotation/annotationTypes';
+import { renderVectorCanvas } from '../../services/annotation/annotationRenderer';
 
 export function isStudentViewMode(): boolean {
   if (typeof window === 'undefined') return false;
@@ -14,9 +15,49 @@ export function getStudentViewChannelParam(): string {
   return new URLSearchParams(window.location.search).get('channel') || 'default';
 }
 
+function renderStudentTextOverlays(objects: AnnotationObject[]): void {
+  const overlay = document.getElementById('sv-text-overlay');
+  if (!overlay) return;
+  const items = objects.filter(o => o.kind === 'text' || o.kind === 'sticky');
+  overlay.innerHTML = items.map(obj => {
+    const pos = `left:${(obj.x * 100).toFixed(2)}%;top:${(obj.y * 100).toFixed(2)}%;width:${(obj.w * 100).toFixed(2)}%;min-height:${(obj.h * 100).toFixed(2)}%;`;
+    if (obj.kind === 'sticky') {
+      return `<div class="absolute rounded-xl shadow-md border border-amber-300 p-2 text-xs text-slate-900 whitespace-pre-wrap" style="${pos}background:${escapeHtml(obj.bgColor || '#FEF08A')};">${escapeHtml(obj.text)}</div>`;
+    }
+    if (obj.kind === 'text') {
+      const style = `font-size:${obj.fontSize || 16}px;color:${escapeHtml(obj.color || '#DC2626')};background:${escapeHtml(obj.bgColor || 'rgba(255,255,255,0.9)')};font-weight:${obj.bold ? 700 : 500};font-style:${obj.italic ? 'italic' : 'normal'};text-decoration:${obj.underline ? 'underline' : 'none'};`;
+      return `<div class="absolute rounded-lg px-2 py-1 shadow-xs whitespace-pre-wrap" style="${pos}${style}">${escapeHtml(obj.text)}</div>`;
+    }
+    return '';
+  }).join('');
+}
+
+function renderStudentAnnotations(objects: AnnotationObject[]): void {
+  const svCanvas = document.getElementById('sv-annotation-canvas') as HTMLCanvasElement | null;
+  const wrap = document.getElementById('sv-pages-wrap');
+  const overlay = document.getElementById('sv-text-overlay');
+  if (!svCanvas || !wrap) return;
+
+  const rect = wrap.getBoundingClientRect();
+  if (rect.width > 20 && rect.height > 20) {
+    svCanvas.width = Math.round(rect.width);
+    svCanvas.height = Math.round(rect.height);
+    svCanvas.style.width = `${Math.round(rect.width)}px`;
+    svCanvas.style.height = `${Math.round(rect.height)}px`;
+    if (overlay) {
+      overlay.style.width = `${Math.round(rect.width)}px`;
+      overlay.style.height = `${Math.round(rect.height)}px`;
+    }
+  }
+  svCanvas.classList.remove('hidden');
+  renderVectorCanvas(svCanvas, objects, true, null, true);
+  renderStudentTextOverlays(objects);
+}
+
 export function mountStudentViewApp(root: HTMLElement): void {
   document.title = 'TutorFlipbook — Màn hình Học viên (Student View)';
   const channelId = getStudentViewChannelParam();
+  let lastAnnotations: AnnotationObject[] = [];
 
   root.innerHTML = `
   <div class="h-screen w-screen flex flex-col bg-[#F6F8FC] text-[#172033] overflow-hidden select-none">
@@ -32,13 +73,16 @@ export function mountStudentViewApp(root: HTMLElement): void {
     </header>
 
     <main class="flex-1 flex min-h-0 w-full relative overflow-hidden">
-      <div id="sv-stage" class="flex-1 flex items-center justify-center gap-3 p-4 bg-[#E2E8F0]/60 overflow-hidden relative">
-        <div id="sv-pages-wrap" class="relative flex items-center justify-center gap-2 max-w-full max-h-full">
-          <div class="text-sm font-medium text-slate-500 bg-white px-5 py-4 rounded-2xl border border-slate-200 shadow-sm">
-            Chia sẻ riêng cửa sổ này qua Google Meet / Zoom. Ghi chú riêng của giáo viên không bao giờ được truyền tới đây.
+      <div id="sv-stage" class="flex-1 flex items-center justify-center p-4 bg-[#E2E8F0]/60 overflow-hidden relative">
+        <div id="sv-pages-wrap" class="relative inline-flex items-center justify-center gap-2 max-w-full max-h-full">
+          <div id="sv-pages-images" class="flex items-center justify-center gap-2 max-w-full max-h-full">
+            <div class="text-sm font-medium text-slate-500 bg-white px-5 py-4 rounded-2xl border border-slate-200 shadow-sm">
+              Chia sẻ riêng cửa sổ này qua Google Meet / Zoom. Ghi chú riêng của giáo viên không bao giờ được truyền tới đây.
+            </div>
           </div>
+          <canvas id="sv-annotation-canvas" class="hidden absolute inset-0 pointer-events-none z-20"></canvas>
+          <div id="sv-text-overlay" class="absolute inset-0 pointer-events-none z-30 overflow-hidden"></div>
         </div>
-        <canvas id="sv-annotation-canvas" class="hidden absolute inset-0 pointer-events-none z-20"></canvas>
         <div id="sv-laser" class="hidden fixed w-4 h-4 rounded-full bg-red-500 shadow-[0_0_12px_4px_rgba(239,68,68,0.85)] pointer-events-none z-50"></div>
       </div>
 
@@ -52,25 +96,38 @@ export function mountStudentViewApp(root: HTMLElement): void {
   </div>
   `;
 
+  window.addEventListener('resize', () => {
+    if (lastAnnotations.length) renderStudentAnnotations(lastAnnotations);
+  });
+
   const applyMessage = (msg: StudentViewPayload) => {
     if (msg.type === 'CLEAR_STAGE') {
-      const notesPanel = document.getElementById('sv-notes-panel');
+      lastAnnotations = [];
+      const imgs = document.getElementById('sv-pages-images');
+      if (imgs) imgs.innerHTML = '';
+      const svCanvas = document.getElementById('sv-annotation-canvas') as HTMLCanvasElement | null;
+      svCanvas?.getContext('2d')?.clearRect(0, 0, svCanvas.width, svCanvas.height);
+      const overlay = document.getElementById('sv-text-overlay');
+      if (overlay) overlay.innerHTML = '';
       const notesBody = document.getElementById('sv-notes-body');
       if (notesBody) notesBody.innerHTML = '';
-      notesPanel?.classList.add('hidden');
+      document.getElementById('sv-notes-panel')?.classList.add('hidden');
+      document.getElementById('sv-timer')?.classList.add('hidden');
+      document.getElementById('sv-laser')?.classList.add('hidden');
       return;
     }
 
     if (msg.type === 'PAGE_UPDATE') {
       const titleEl = document.getElementById('sv-book-title');
       const pageBadge = document.getElementById('sv-page-badge');
-      const pagesWrap = document.getElementById('sv-pages-wrap');
+      const imgs = document.getElementById('sv-pages-images');
       if (titleEl) titleEl.textContent = msg.bookTitle || 'TutorFlipbook';
       if (pageBadge) pageBadge.textContent = `Trang ${msg.pageNumber || 1} / ${msg.totalPages || 1}`;
-      if (pagesWrap && msg.pageImages && msg.pageImages.length > 0) {
-        pagesWrap.innerHTML = msg.pageImages
+      if (imgs && msg.pageImages && msg.pageImages.length > 0) {
+        imgs.innerHTML = msg.pageImages
           .map(src => `<img src="${escapeHtml(src)}" alt="Trang sách" class="max-h-[calc(100vh-88px)] max-w-full object-contain rounded-lg shadow-lg bg-white" />`)
           .join('');
+        window.requestAnimationFrame(() => renderStudentAnnotations(lastAnnotations));
       }
       return;
     }
@@ -87,30 +144,21 @@ export function mountStudentViewApp(root: HTMLElement): void {
       return;
     }
 
+    if (msg.type === 'ANNOTATION_UPDATE') {
+      try {
+        lastAnnotations = JSON.parse(msg.annotationsJson || '[]');
+        renderStudentAnnotations(lastAnnotations);
+      } catch {
+        // ignore malformed json
+      }
+      return;
+    }
+
     if (msg.type === 'TIMER_UPDATE') {
       const timerEl = document.getElementById('sv-timer');
       if (timerEl) {
         timerEl.classList.toggle('hidden', !msg.timerText);
         if (msg.timerText) timerEl.textContent = `⏱ ${msg.timerText}`;
-      }
-      return;
-    }
-
-    if (msg.type === 'ANNOTATION_UPDATE') {
-      const svCanvas = document.getElementById('sv-annotation-canvas') as HTMLCanvasElement | null;
-      const stage = document.getElementById('sv-stage');
-      if (svCanvas && stage) {
-        svCanvas.classList.remove('hidden');
-        svCanvas.width = stage.clientWidth || window.innerWidth;
-        svCanvas.height = stage.clientHeight || window.innerHeight;
-        try {
-          const objects = JSON.parse(msg.annotationsJson || '[]');
-          void import('../../services/annotation/annotationRenderer').then(({ renderVectorCanvas }) => {
-            renderVectorCanvas(svCanvas, objects, true, null, true);
-          });
-        } catch {
-          // ignore invalid JSON
-        }
       }
       return;
     }

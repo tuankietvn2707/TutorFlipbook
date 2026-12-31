@@ -120,6 +120,9 @@ export function setupSessionAndTabsListeners(): void {
   readyUnsub = onStudentViewReady(() => {
     syncStudentViewPage();
     syncStudentViewNotes();
+    void import('../../services/annotationService').then(({ broadcastCurrentAnnotations }) =>
+      broadcastCurrentAnnotations()
+    );
   });
 
   document.querySelectorAll<HTMLElement>('.sn-tab-btn').forEach(btn => {
