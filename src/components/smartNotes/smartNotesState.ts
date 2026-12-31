@@ -5,6 +5,7 @@ import {
   SmartNoteRecord,
   TeachingTemplate
 } from '../../services/notes/notesTypes';
+import { LessonSession, NotesTabId, NoteVisibility, StudentProfile } from '../../services/lessons/lessonTypes';
 import { BUILT_IN_TEMPLATES } from '../../services/notes/notesTemplates';
 
 export interface SmartNotesRuntimeState {
@@ -12,6 +13,13 @@ export interface SmartNotesRuntimeState {
   activeBookId: string;
   activeNoteId: string;
   activeRecord: SmartNoteRecord | null;
+  activeSession: LessonSession | null;
+  sessions: LessonSession[];
+  students: StudentProfile[];
+  activeTab: NotesTabId;
+  visibility: NoteVisibility;
+  selectedPageNoteNumber: number;
+  lastPublicHtml: string;
   prefs: NotesLayoutPrefs;
   saveStatus: NoteSaveStatus;
   saveError: string;
@@ -33,6 +41,13 @@ export const smartNotesState: SmartNotesRuntimeState = {
   activeBookId: 'default',
   activeNoteId: 'default::lesson',
   activeRecord: null,
+  activeSession: null,
+  sessions: [],
+  students: [],
+  activeTab: 'lesson',
+  visibility: 'teaching',
+  selectedPageNoteNumber: 1,
+  lastPublicHtml: '',
   prefs: {
     ...DEFAULT_NOTES_LAYOUT_PREFS,
     floating: { ...DEFAULT_NOTES_LAYOUT_PREFS.floating },

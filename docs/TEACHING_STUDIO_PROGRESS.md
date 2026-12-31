@@ -31,8 +31,22 @@ Baseline commit: `ac29c97`
   - `npm run build`: succeeded in 5.04s (main JS gzip 98.07 kB, +14.27 kB).
   - Live browser verification at `http://localhost:3000`: 0 runtime console errors; verified PDF upload, Split View, Vietnamese typing + Space isolation, IPA insertion, Vocabulary template insertion, `✓ Đã lưu trên máy`, Floating mode, Whiteboard mode, and return to PDF.
 
+## Phase 2 — Lesson Management & Privacy (Completed)
+- **Hierarchy & Storage (`src/services/lessons/`)**:
+  - Account-isolated IndexedDB (`Biblio3D_TutorFlow_Lessons_DB` via `libraryLessonsDatabaseName()`) for Students & Lesson Sessions (`Account -> Book -> Student/Class -> Lesson Session -> Teaching/Private + Lesson/Page Notes`).
+  - Auto Quick Session on book open without blocking on student input, plus Create, Rename, Duplicate, and Archive session flows.
+- **4 Tabs & Spread Page Tracking (`src/components/smartNotes/`)**:
+  - `Buổi học` (persists across page flips), `Trang hiện tại` (auto-switches on page change + Left/Right spread page picker), `Từ vựng` (auto-extracts vocabulary & IPA from public notes), and `Lịch sử` (keyword search + 1-click jump to PDF page).
+- **Private Notes & Student View**:
+  - Dedicated `Công khai` vs `🔒 Riêng` toggle with clear screen-share privacy warning banner.
+  - Standalone isolated Student View (`?studentView=1`, `src/components/studentView/StudentViewApp.ts`) synced via `BroadcastChannel` (`studentViewChannel.ts`) with strict allowlist payload (never transmits Private Notes, account info, or student info).
+- **Verification**:
+  - 0 files over 200 lines across `src/`.
+  - `npm run lint`: 0 errors.
+  - `npm test`: 19/19 passing (9 baseline + 6 Smart Notes + 4 Lesson/Privacy tests).
+  - `npm run build`: succeeded in 4.76s.
+
 ## Next Phases
-- **Phase 2**: Lesson Management (Account -> Book -> Student/Class -> Lesson Session, Lesson/Page/Vocab/History tabs, Private Notes, BroadcastChannel Student View).
 - **Phase 3**: PDF Annotation (GoodNotes-style vector strokes, Text Box, Shapes, Sticky Notes, normalized page coordinates, Undo/Redo, Answer Reveal).
 - **Phase 4**: Teaching Interface Redesign (Apple-inspired EdTech polish, Light/Dark mode, Audio Mini Player with A-B repeat & timestamp links, Timer presets, Focus Mode).
 - **Phase 5**: Export & Cloud (End Lesson summary, Copy/Markdown/PDF/DOCX export excluding Private Notes, Firestore sync & Emulator rules tests).

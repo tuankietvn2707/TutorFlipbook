@@ -3,26 +3,14 @@ import { pushRecentIpa } from '../../services/notes/ipaData';
 import { saveNotesLayoutPrefs } from '../../services/notes/notesDbService';
 import { escapeHtml } from '../../services/notes/notesSanitizer';
 import {
-  applySlashTemplate,
-  execEditorCommand,
-  getEditorEl,
-  getFilteredSlashTemplates,
-  handleCleanPaste,
-  insertHtmlAtCaret,
-  insertTextAtCaret,
-  jumpToNextTemplateField,
-  saveEditorSelection,
-  updateFloatingToolbarPosition,
-  updateSlashCommandMenu
+  applySlashTemplate, execEditorCommand, getEditorEl, getFilteredSlashTemplates,
+  handleCleanPaste, insertHtmlAtCaret, insertTextAtCaret, jumpToNextTemplateField,
+  saveEditorSelection, updateFloatingToolbarPosition, updateSlashCommandMenu
 } from './smartNotesEditor';
 import { setupSmartNotesLayoutInteractions } from './smartNotesLayout';
-import {
-  flushSmartNotesSave,
-  getActiveBookId,
-  loadSmartNoteForBook,
-  scheduleSmartNotesAutosave
-} from './smartNotesPersistence';
+import { flushSmartNotesSave, getActiveBookId, loadActiveScopedNote, loadSmartNoteForBook, scheduleSmartNotesAutosave } from './smartNotesPersistence';
 import { getAllTemplates, smartNotesState } from './smartNotesState';
+import { setupSessionAndTabsListeners, syncStudentViewNow, updateSpreadPagePicker } from './smartNotesTabsController';
 import { setupSmartNotesToolbarListeners } from './smartNotesToolbarListeners';
 
 function closePopovers(): void {
@@ -46,11 +34,17 @@ export function setupSmartNotesListeners(): void {
 
   setupSmartNotesLayoutInteractions();
   setupSmartNotesToolbarListeners();
+  setupSessionAndTabsListeners();
 
-  // Preserve caret & selection when clicking toolbar buttons
+  // Preserve caret & selection when clicking formatting/template toolbar buttons
   panel.addEventListener('mousedown', (e) => {
     const target = e.target as HTMLElement;
-    if (target.closest('button') && !target.closest('#sn-template-modal')) {
+    if (
+      target.closest('button') &&
+      !target.closest('#sn-template-modal') &&
+      !target.closest('#sn-session-modal') &&
+      !target.closest('#sn-panel-history')
+    ) {
       saveEditorSelection();
       e.preventDefault();
     }
@@ -179,6 +173,14 @@ export function setupSmartNotesListeners(): void {
   });
 
   appState.subscribe('currentBook', () => { void loadSmartNoteForBook(getActiveBookId()); });
-  appState.subscribe('currentPage', () => { void flushSmartNotesSave(); });
+  appState.subscribe('currentPage', async (page) => {
+    await flushSmartNotesSave();
+    smartNotesState.selectedPageNoteNumber = page || 1;
+    updateSpreadPagePicker();
+    if (smartNotesState.activeTab === 'page') {
+      await loadActiveScopedNote();
+    }
+    syncStudentViewNow();
+  });
   window.addEventListener('beforeunload', () => { void flushSmartNotesSave(); });
 }

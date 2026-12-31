@@ -6,6 +6,10 @@ import {
   renderFloatingFormatToolbarHtml,
   renderIpaPickerPopoverHtml
 } from './smartNotesPopoversHtml';
+import {
+  renderSecondaryTabsPanelsHtml,
+  renderSessionAndTabsBarHtml
+} from './smartNotesSessionBarHtml';
 
 export function renderSmartNotesHtml(): string {
   const tplButtons = BUILT_IN_TEMPLATES.map(
@@ -27,13 +31,11 @@ export function renderSmartNotesHtml(): string {
       </div>
 
       <div class="flex items-center gap-0.5 shrink-0">
-        <!-- Back to PDF (Visible in Whiteboard mode) -->
         <button type="button" id="sn-btn-back-pdf" class="hidden px-2 py-1 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer mr-1" title="Quay lại đúng trang PDF đang xem">
           <i data-lucide="arrow-left" class="w-3 h-3"></i>
           <span>Quay lại PDF</span>
         </button>
 
-        <!-- Mode Switcher: Split / Float / Whiteboard -->
         <button type="button" id="sn-mode-split" class="sn-mode-btn w-7 h-7 rounded-lg flex items-center justify-center text-slate-600 hover:bg-slate-200 cursor-pointer" title="Chế độ Chia đôi màn hình (Split View)">
           <i data-lucide="columns-2" class="w-3.5 h-3.5"></i>
         </button>
@@ -46,28 +48,27 @@ export function renderSmartNotesHtml(): string {
 
         <div class="w-px h-4 bg-slate-200 mx-0.5"></div>
 
-        <!-- Dock Left/Right (Split mode) -->
         <button type="button" id="sn-btn-dock-side" class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-600 hover:bg-slate-200 cursor-pointer" title="Đổi ghim Trái / Phải">
           <i data-lucide="panel-left" class="w-3.5 h-3.5"></i>
         </button>
-        <!-- Minimize to floating pill -->
         <button type="button" id="sn-btn-minimize" class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-600 hover:bg-slate-200 cursor-pointer" title="Thu nhỏ thành nút nổi">
           <i data-lucide="minimize-2" class="w-3.5 h-3.5"></i>
         </button>
-        <!-- Close -->
         <button type="button" id="btn-notes-close" class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-200 cursor-pointer" title="Đóng bảng ghi chú [N]">
           <i data-lucide="x" class="w-3.5 h-3.5"></i>
         </button>
       </div>
     </div>
 
-    <!-- Floating Opacity Slider (Only visible in Floating mode) -->
+    ${renderSessionAndTabsBarHtml()}
+
+    <!-- Floating Opacity Slider -->
     <div id="sn-opacity-bar" class="hidden px-3 py-1 bg-slate-50 border-b border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500 shrink-0">
       <span>Độ trong suốt</span>
       <input id="sn-opacity-slider" type="range" min="0.55" max="1" step="0.05" value="0.96" class="w-28 accent-blue-600 cursor-pointer" />
     </div>
 
-    <!-- Formatting Toolbar (Relative container for popovers) -->
+    <!-- Formatting Toolbar -->
     <div id="sn-format-toolbar" class="relative px-2 py-1.5 border-b border-slate-200 bg-white flex items-center gap-0.5 flex-wrap shrink-0">
       <button type="button" data-sn-cmd="bold" class="sn-fmt-btn sn-tb-btn font-bold" title="In đậm (Cmd+B)">B</button>
       <button type="button" data-sn-cmd="italic" class="sn-fmt-btn sn-tb-btn italic" title="In nghiêng (Cmd+I)">I</button>
@@ -116,7 +117,7 @@ export function renderSmartNotesHtml(): string {
     </div>
 
     <!-- Rich Text Editor Surface -->
-    <div class="relative flex-1 min-h-0 overflow-y-auto bg-white">
+    <div id="sn-editor-host" class="relative flex-1 min-h-0 overflow-y-auto bg-white">
       <div
         id="sn-editor"
         contenteditable="true"
@@ -128,7 +129,9 @@ export function renderSmartNotesHtml(): string {
       <div id="sn-slash-menu" class="hidden absolute z-[60] w-56 bg-white border border-slate-200 rounded-xl shadow-xl p-1"></div>
     </div>
 
-    <!-- Footer: Save status, Version restore, Clear & Copy -->
+    ${renderSecondaryTabsPanelsHtml()}
+
+    <!-- Footer -->
     <div class="px-3 py-1.5 border-t border-slate-200 bg-[#F6F8FC] flex items-center justify-between gap-2 shrink-0">
       <div class="flex items-center gap-2 min-w-0">
         <span id="sn-save-status" class="text-[11px] font-semibold text-slate-400 truncate">Sẵn sàng</span>
@@ -146,13 +149,10 @@ export function renderSmartNotesHtml(): string {
       </div>
     </div>
 
-    <!-- Floating Resize Corner Handle (Visible in Floating mode) -->
     <div id="sn-floating-resizer" class="hidden sn-floating-resizer" title="Kéo để thay đổi kích thước"></div>
-
     ${renderCustomTemplateModalHtml()}
   </aside>
 
-  <!-- Minimized Floating Pill -->
   <button type="button" id="sn-minimized-pill" class="hidden fixed bottom-20 right-5 z-50 px-3.5 py-2 rounded-full bg-[#2563EB] hover:bg-blue-700 text-white shadow-lg flex items-center gap-2 text-xs font-bold cursor-pointer">
     <i data-lucide="notebook-pen" class="w-4 h-4"></i>
     <span>Teaching Notes</span>
