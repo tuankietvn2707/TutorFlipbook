@@ -18,6 +18,11 @@ export async function handleAddAudioFilesToBook(files: FileList | null): Promise
     return;
   }
 
+  if (curBook.isSample) {
+    showToast('Hãy mở sách PDF của bạn để thêm bài nghe. Bài học mẫu chỉ dùng để dạy thử.');
+    return;
+  }
+
   let baseFolder = '';
   try {
     baseFolder = prompt('Thư mục bài nghe (tùy chọn)', '')?.trim() || '';

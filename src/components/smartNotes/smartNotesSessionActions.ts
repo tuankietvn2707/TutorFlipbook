@@ -11,7 +11,11 @@ import { clearStudentViewStage, refreshSessionsDropdown, syncStudentViewPage } f
 export function setupSessionCrudListeners(): void {
   document.getElementById('sn-session-select')?.addEventListener('change', async (e) => {
     const ok = await flushSmartNotesSave();
-    if (!ok) showToast('⚠️ Không thể lưu ghi chú cũ vào DB — đã giữ bản nháp.');
+    if (!ok) {
+      (e.target as HTMLSelectElement).value = smartNotesState.activeSession?.id || '';
+      showToast('Chưa chuyển buổi học. Hãy thử lưu lại ghi chú.');
+      return;
+    }
     clearStudentViewStage();
     const id = (e.target as HTMLSelectElement).value;
     const found = smartNotesState.sessions.find(s => s.id === id);
@@ -30,7 +34,7 @@ export function setupSessionCrudListeners(): void {
   });
 
   const createAndActivate = async (quick: boolean) => {
-    await flushSmartNotesSave();
+    if (!await flushSmartNotesSave()) return;
     clearStudentViewStage();
     const bookId = getActiveBookId();
     const stuInput = document.getElementById('sn-ses-student-input') as HTMLInputElement;
@@ -82,7 +86,7 @@ export function setupSessionCrudListeners(): void {
   document.getElementById('sn-ses-duplicate')?.addEventListener('click', async () => {
     const cur = smartNotesState.activeSession;
     if (!cur) return;
-    await flushSmartNotesSave();
+    if (!await flushSmartNotesSave()) return;
     const copy = await duplicateLessonSession(cur);
     const copiedCount = await copyPublicSessionNotes(cur.bookId, cur.id, copy.id);
     smartNotesState.activeSession = copy;
@@ -94,7 +98,7 @@ export function setupSessionCrudListeners(): void {
   document.getElementById('sn-ses-archive')?.addEventListener('click', async () => {
     const cur = smartNotesState.activeSession;
     if (!cur) return;
-    await flushSmartNotesSave();
+    if (!await flushSmartNotesSave()) return;
     await archiveLessonSession(cur, true);
     smartNotesState.activeSession = null;
     clearStudentViewStage();

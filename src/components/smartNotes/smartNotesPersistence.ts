@@ -83,7 +83,8 @@ export async function flushSmartNotesSave(snapshotReason?: SmartNoteVersion['rea
         scheduleSmartNotesAutosave();
       }
 
-      if (snapshot.visibility === 'teaching' && !smartNotesState.isTransitioningVisibility) {
+      if (snapshot.visibility === 'teaching' && !smartNotesState.isTransitioningVisibility &&
+          snapshot.noteId === smartNotesState.activeNoteId && snapshot.editGeneration === smartNotesState.editGeneration) {
         smartNotesState.verifiedPublicSnapshot = {
           bookId: snapshot.bookId,
           sessionId: snapshot.sessionId,

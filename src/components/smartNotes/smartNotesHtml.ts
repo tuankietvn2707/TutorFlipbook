@@ -1,3 +1,4 @@
+import { noteTools } from '../toolbar/workspaceTools';
 import { BUILT_IN_TEMPLATES } from '../../services/notes/notesTemplates';
 import { DEFAULT_NOTES_LAYOUT_PREFS } from '../../services/notes/notesTypes';
 import {
@@ -27,7 +28,7 @@ export function renderSmartNotesHtml(): string {
     <div id="sn-panel-header" class="px-2.5 py-2 border-b border-slate-200 flex items-center justify-between gap-1 bg-[#F6F8FC] shrink-0">
       <div class="flex items-center gap-1.5 min-w-0">
         <i data-lucide="notebook-pen" class="w-4 h-4 text-[#2563EB] shrink-0"></i>
-        <span class="text-xs font-bold text-[#172033] whitespace-nowrap"><span class="hidden xl:inline">Teaching </span>Notes</span>
+        <span class="text-xs font-bold text-[#172033] whitespace-nowrap">Ghi chú</span>
       </div>
 
       <div class="flex items-center gap-0.5 shrink-0">
@@ -68,7 +69,7 @@ export function renderSmartNotesHtml(): string {
       <input id="sn-opacity-slider" type="range" min="0.55" max="1" step="0.05" value="0.96" class="w-28 accent-blue-600 cursor-pointer" />
     </div>
 
-    <!-- Formatting Toolbar -->
+    ${noteTools}
     <div id="sn-format-toolbar" class="relative px-2 py-1.5 border-b border-slate-200 bg-white flex items-center gap-0.5 flex-wrap shrink-0">
       <button type="button" data-sn-cmd="bold" class="sn-fmt-btn sn-tb-btn font-bold" title="In đậm (Cmd+B)">B</button>
       <button type="button" data-sn-cmd="italic" class="sn-fmt-btn sn-tb-btn italic" title="In nghiêng (Cmd+I)">I</button>
@@ -119,10 +120,10 @@ export function renderSmartNotesHtml(): string {
     <!-- Rich Text Editor Surface -->
     <div id="sn-editor-host" class="relative flex-1 min-h-0 overflow-y-auto bg-white">
       <div
-        id="sn-editor"
+        id="sn-editor" aria-label="Nội dung ghi chú" role="textbox" aria-multiline="true"
         contenteditable="true"
         spellcheck="false"
-        data-placeholder="Gõ từ vựng, IPA, ngữ pháp hoặc gõ /vocab, /grammar, /fix, /hw, /summary để chèn mẫu..."
+        data-placeholder="Viết ghi chú hoặc gõ / để chọn mẫu…"
         class="sn-editor w-full min-h-full p-3.5 text-[#172033] focus:outline-none select-text"
         style="font-size: 15px; line-height: 1.6;"
       ></div>

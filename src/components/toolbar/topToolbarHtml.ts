@@ -1,3 +1,5 @@
+import { menuTools } from './workspaceTools';
+import { marksHtml } from '../flipbook/readerMarks';
 export function renderTopToolbarHtml(): string {
   return `
   <!-- TOP STUDIO TOOLBAR (h-12) -->
@@ -38,16 +40,17 @@ export function renderTopToolbarHtml(): string {
           <i data-lucide="chevron-right" class="w-4 h-4"></i>
         </button>
       </div>
+      ${marksHtml}
     </div>
 
     <!-- Center/Right: Classroom Support Tools, Zoom & Menu -->
     <div class="flex items-center gap-1.5 shrink-0">
       <select id="studio-workspace-select" class="hidden lg:block h-8 px-2 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer focus:outline-none focus:border-blue-500" title="Chọn bố cục giảng dạy (Teaching Workspace)">
-        <option value="teaching">Teaching (70/30)</option>
-        <option value="reading">Reading (100%)</option>
-        <option value="listening">Listening</option>
-        <option value="writing">Writing (55/45)</option>
-        <option value="whiteboard">Whiteboard</option>
+        <option value="teaching">Giảng dạy</option>
+        <option value="reading" selected>Đọc sách</option>
+        <option value="listening">Luyện nghe</option>
+        <option value="writing">Luyện viết</option>
+        <option value="whiteboard">Bảng trắng</option>
       </select>
 
       <button id="btn-top-timer" type="button" class="h-8 px-2 rounded-lg text-slate-600 hover:text-sky-700 hover:bg-sky-50 flex items-center gap-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap" title="Đồng hồ đếm giờ lớp học">
@@ -109,6 +112,7 @@ export function renderTopToolbarHtml(): string {
         </button>
 
         <div id="more-tools-dropdown" class="hidden absolute top-full right-0 mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-2xl p-1.5 z-50 text-xs text-slate-800 space-y-0.5">
+          ${menuTools}
           <button id="menu-item-thumbnails" class="w-full px-2.5 py-2 rounded-lg text-left hover:bg-slate-100 flex items-center gap-2.5 cursor-pointer"><i data-lucide="layout-grid" class="w-4 h-4 text-sky-600"></i><span>Mục lục trang [G]</span></button>
           <button id="menu-item-audio" class="w-full px-2.5 py-2 rounded-lg text-left hover:bg-slate-100 flex items-center gap-2.5 cursor-pointer"><i data-lucide="headphones" class="w-4 h-4 text-sky-600"></i><span>Studio bài nghe [A]</span></button>
           <button id="menu-item-curtain" class="w-full px-2.5 py-2 rounded-lg text-left hover:bg-slate-100 flex items-center gap-2.5 cursor-pointer"><i data-lucide="panel-top" class="w-4 h-4 text-indigo-600"></i><span>Màn che đáp án [B]</span></button>

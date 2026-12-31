@@ -104,7 +104,7 @@ export function refreshCloudSyncUI(
     syncDetailsCard?.classList.add('hidden');
     linkPasswordCard?.classList.add('hidden');
     if (avatarBox) avatarBox.innerHTML = `<i data-lucide="user" class="w-5 h-5 text-slate-400"></i>`;
-    if (headerBtnLabel) headerBtnLabel.innerText = 'Cloud Sync';
+    if (headerBtnLabel) headerBtnLabel.innerText = 'Đồng bộ';
     toggleStatusDots(false);
   }
 

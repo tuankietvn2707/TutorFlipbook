@@ -46,7 +46,7 @@ export function syncStudentViewNotes(): void {
   broadcastToStudentView(
     buildNotesUpdatePayload({
       publicNotesHtml: snap.html,
-      showNotes: smartNotesState.isOpen
+      showNotes: smartNotesState.isOpen && !smartNotesState.prefs.minimized
     })
   );
 }

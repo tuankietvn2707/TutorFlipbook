@@ -1,0 +1,69 @@
+.tf-shelf,.tf-shelf-actions,.tf-toggle,#tf-cats,.tf-card-tools {display:flex;align-items:center;gap:9px}
+.tf-shelf {margin:26px 0 19px;flex-wrap:wrap}
+.tf-shelf h2 {font-size:20px;font-weight:750;letter-spacing:-.5px}
+#library-result-summary {font-size:12px;font-weight:700;background:var(--mint);color:var(--accent);border-radius:8px;padding:3px 8px}
+.tf-shelf-actions {margin-left:auto}
+.tf-shelf-actions :is(button,select),.tf-toggle,#tf-reset {
+  border-radius:10px;background:var(--paper);border:1px solid var(--line);padding:0 12px;height:37px;font-size:12px;font-weight:600;
+}
+.tf-toggle {padding:3px;gap:3px}
+.tf-toggle button {border:none;height:29px;padding:0 8px;color:var(--muted)}
+.tf-toggle button[aria-pressed=true],#btn-filter-audio-only[aria-pressed=true] {color:var(--accent);background:var(--mint)}
+#btn-filter-audio-only:not([hidden]) {display:flex;gap:6px;align-items:center}
+#tf-cats {margin-bottom:21px;border-bottom:1px solid var(--line);gap:26px;overflow:auto}
+#tf-cats button {white-space:nowrap;color:var(--muted);font-size:13px;padding:0 1px 12px;border-bottom:2px solid transparent;font-weight:650}
+#tf-cats button[aria-pressed=true],#tf-cats button:hover {color:var(--accent);border-color:var(--accent)}
+#books-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.tf-card {border-radius:17px;overflow:hidden;background:var(--paper);border:1px solid var(--line);box-shadow:0 3px 8px #19433404;transition:transform .2s,box-shadow .2s}
+.tf-card:hover {box-shadow:0 9px 24px #19433410;transform:translateY(-2px)}
+.tf-cover {position:relative;display:grid;align-items:center;justify-items:center;aspect-ratio:1.34;background:var(--mint);overflow:hidden}
+.tf-card:nth-child(4n+2) .tf-cover {background:#deecf4}
+.tf-card:nth-child(4n+3) .tf-cover {background:#fae9db}
+.tf-card:nth-child(4n+4) .tf-cover {background:#ebe8fa}
+.tf-cover img {height:81%;width:auto;position:absolute;max-width:90%;border-radius:2px 5px 5px 2px;box-shadow:-2px 0 0 #ffffffa1,1px 8px 11px #082b2940,0 1px 3px #102a2e22;transition:transform .24s}
+.tf-card:hover .tf-cover img {transform:scale(1.035)}
+.tf-progress {position:absolute;bottom:0;left:0;height:4px;background:#218f76}
+.tf-details {padding:15px 16px 12px;min-width:0}
+.tf-title {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750;font-size:15px;letter-spacing:-.3px}
+.tf-details span {display:block;color:var(--muted);font-size:12px;margin-top:4px;font-weight:500}
+.tf-card-tools {margin:0 12px;padding:6px 0;border-top:1px solid var(--line);gap:5px}
+.tf-card-tools :is(button,a) {display:grid;place-items:center;width:32px;height:32px;border-radius:9px;color:var(--muted)}
+.tf-card-tools a {margin-left:auto;color:var(--accent)}
+.tf-card-tools button[aria-pressed=true] svg {color:#bb7305;fill:#ffc755}
+.tf-card-tools button[data-action=delete]:hover {color:#c44137}
+#books-grid.tf-list {grid-template-columns:1fr;gap:10px}
+.tf-list .tf-card {display:flex;align-items:center;padding:9px}
+.tf-list .tf-cover {width:84px;border-radius:9px;flex-shrink:0}
+.tf-list .tf-details {padding:4px 12px}
+.tf-list .tf-card-tools {margin:0 0 0 auto;border:none}
+#empty-state {padding:50px 0;text-align:center}
+#empty-state>svg {margin:0 auto 14px;width:34px;height:34px;color:var(--accent)}
+#empty-state h3 {font-size:18px;font-weight:750}
+#empty-state p {font-size:14px;color:var(--muted);margin:9px 0 20px}
+#empty-state button {vertical-align:middle;margin:4px}
+@media(min-width:1550px){#books-grid:not(.tf-list):has(article:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:1100px){#books-grid {gap:14px;grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:930px){#books-grid {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px) {
+  .tf-shelf {gap:6px;margin:18px 0}
+  .tf-shelf h2 {font-size:16px}
+  .tf-shelf-actions {gap:5px}
+  .tf-shelf-actions select {max-width:93px;padding:0 5px;font-size:11px}
+  .tf-shelf:has(#btn-filter-audio-only:not([hidden])) .tf-shelf-actions {width:100%;margin-top:8px}
+  .tf-toggle {margin-left:auto}
+  .tf-toggle button {padding:0 5px}
+  #books-grid {gap:10px}
+  #tf-cats {gap:17px;margin-bottom:14px}
+  #tf-cats button {font-size:12px}
+  .tf-card {border-radius:13px}
+  .tf-cover {aspect-ratio:1.04}
+  .tf-title {font-size:13px}
+  .tf-details {padding:10px}
+  .tf-details span {font-size:10.5px}
+  .tf-card-tools {margin:0 5px;gap:0}
+  .tf-card-tools :is(button,a) {flex:1;min-width:0}
+  .tf-card-tools a {flex:0 1 32px}
+  .tf-list .tf-card {display:grid;grid-template-columns:70px minmax(0,1fr)}
+  .tf-list .tf-cover {width:70px;grid-row:span 2}
+  .tf-list .tf-card-tools {margin:0 4px}
+}

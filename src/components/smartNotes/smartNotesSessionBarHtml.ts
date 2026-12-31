@@ -10,18 +10,18 @@ export function renderSessionAndTabsBarHtml(): string {
     <div class="flex items-center gap-1 shrink-0">
       <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
         <button type="button" id="sn-vis-teaching" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white text-[#2563EB] shadow-xs cursor-pointer" title="Ghi chú công khai cho học viên xem">Công khai</button>
-        <button type="button" id="sn-vis-private" class="px-2 py-0.5 rounded-md text-[10px] font-bold text-slate-500 hover:text-amber-700 cursor-pointer" title="Ghi chú riêng của giáo viên (không gửi sang Student View)">🔒 Riêng</button>
+        <button type="button" id="sn-vis-private" class="px-2 py-0.5 rounded-md text-[10px] font-bold text-slate-500 hover:text-amber-700 cursor-pointer" title="Ghi chú riêng của giáo viên (không gửi sang Student View)">Riêng tư</button>
       </div>
       <button type="button" id="sn-btn-student-view" class="h-7 px-2 rounded-lg bg-teal-50 hover:bg-teal-100 text-[#0F766E] border border-teal-200 font-bold text-[10px] flex items-center gap-1 cursor-pointer whitespace-nowrap" title="Mở cửa sổ Student View sạch để chia sẻ qua Meet / Zoom">
         <i data-lucide="presentation" class="w-3 h-3"></i>
-        <span>Student</span>
+        <span>Trình chiếu</span>
       </button>
     </div>
   </div>
 
   <!-- Private Notes Privacy Warning Banner -->
   <div id="sn-private-banner" class="hidden px-3 py-1.5 bg-amber-50 border-b border-amber-200 text-[11px] text-amber-900 flex items-center justify-between gap-2 shrink-0">
-    <span class="truncate">🔒 <strong>Ghi chú riêng</strong> — Không gửi sang Student View. Cảnh báo: chia sẻ toàn màn hình vẫn có thể lộ!</span>
+    <span class="truncate"><strong>Riêng tư.</strong> Chỉ chia sẻ cửa sổ học viên.</span>
   </div>
 
   <!-- 4 Tabs: Buổi học | Trang hiện tại | Từ vựng | Lịch sử -->

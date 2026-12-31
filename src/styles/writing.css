@@ -1,0 +1,61 @@
+#widget-teaching-notes {container-type:inline-size;color:var(--ink);background:var(--paper);border-color:var(--line)}
+#widget-teaching-notes:is([data-mode=split],[data-mode=floating]) {min-width:330px;max-width:min(98vw,100%)}
+#sn-split-resizer {background:var(--line);width:5px}
+#sn-split-resizer:hover {background:#62bd9b}
+#sn-panel-header,#sn-session-bar,#sn-tabs-bar,#sn-format-toolbar,#sn-templates-bar,#sn-editor-host {
+  background:var(--paper);color:var(--ink);border-color:var(--line)
+}
+#sn-panel-header {padding:11px 14px}
+#sn-panel-header>div:first-child :is(svg,span) {color:var(--accent);font-size:15px;font-weight:750}
+#sn-panel-header button:hover,.sn-mode-btn.bg-blue-100,#sn-format-toolbar button:hover {background:var(--mint);color:var(--accent)}
+#sn-session-bar {flex-wrap:wrap;padding:8px 12px}
+#sn-session-select {flex:auto;max-width:none;color:var(--ink);background:var(--desk);border-color:var(--line);font-size:12px;height:31px}
+#sn-session-bar>div:first-child {min-width:146px}
+#sn-session-bar>div:nth-child(2) {justify-content:space-between}
+#sn-vis-teaching,#sn-vis-private,#sn-btn-student-view {font-size:11px;padding:4px 9px}
+#sn-vis-teaching.bg-white {color:#116651}
+#widget-teaching-notes:has(#sn-private-banner:not(.hidden)) #sn-editor-host {box-shadow:inset 4px 0 #d89939}
+#sn-tabs-bar {align-items:center;padding:0 10px;flex-wrap:wrap}
+#sn-tabs-bar>div:first-child {justify-content:space-between;flex:auto}
+#sn-tabs-bar .sn-tab-btn {font-size:12px;color:var(--muted);padding:10px 6px;white-space:nowrap}
+#sn-tabs-bar .sn-tab-btn:not(.border-transparent) {color:var(--accent);border-color:var(--accent)}
+#tf-writing {display:flex;align-items:center;gap:12px;min-height:37px;padding:0 14px;color:var(--muted);font-size:11px;font-weight:650;background:var(--desk);border-bottom:1px solid var(--line)}
+#tf-writing button {display:flex;align-items:center;gap:5px;cursor:pointer;color:var(--accent)}
+#tf-writing svg {width:15px;height:15px}
+#tf-writing select {outline-offset:2px;cursor:pointer}
+#tf-word-count {margin-left:auto}
+#widget-teaching-notes:has(#sn-editor-host.hidden) #tf-writing,.tf-focused :is(#sn-format-toolbar,#sn-templates-bar) {display:none}
+#sn-format-toolbar {padding:7px 10px}
+#sn-format-toolbar .sn-tb-btn {border-radius:7px;font-size:12px}
+#sn-templates-bar {padding:8px 12px;background:var(--paper)}
+#sn-templates-bar .sn-tpl-btn {background:var(--mint);color:var(--accent);padding:6px 9px;border-radius:8px}
+#sn-templates-bar .sn-tpl-btn:hover {background:var(--green);color:white}
+#sn-editor {padding:18px 17px;user-select:text;color:var(--ink)}
+#sn-editor:empty:before {color:var(--muted);font-size:14px}
+#sn-editor-host:focus-within {box-shadow:inset 0 2px #76bca5}
+#btn-notes-copy,#sn-btn-back-pdf {background:var(--green)}
+#sn-ipa-popover,#sn-color-popover {max-width:calc(100% - 12px);max-height:min(34vh,280px);overflow:auto}
+#widget-teaching-notes[data-mode=floating] {max-height:calc(100dvh - 70px)}
+@container (max-width:430px) {
+  #sn-session-bar>div:nth-child(2) {width:100%}
+  #sn-panel-header {padding:9px}
+  #sn-panel-header>div:first-child span {font-size:13px}
+  #btn-notes-copy span {display:none}
+}
+@media(max-width:767px) {
+  #widget-teaching-notes[data-mode=split] {position:absolute;inset:0;width:100%!important;max-width:100%;min-width:0}
+  #sn-split-resizer,#sn-btn-dock-side,#sn-mode-floating {display:none}
+  #widget-teaching-notes[data-mode=floating] {top:52px!important;left:0!important;min-width:0;max-width:100vw;width:100%!important;height:calc(100dvh - 52px)!important}
+  #sn-panel-header {padding:7px}
+  #sn-session-bar {padding:6px 9px}
+  #sn-session-bar>div:nth-child(2) {width:100%}
+  #widget-teaching-notes #sn-editor-host {min-height:108px}
+  #widget-teaching-notes {overflow-y:auto}
+}
+.studio-dark-mode #view-reader :is(#reader-book-title,#total-pages-label,#top-zoom-label,#input-page-number,#studio-workspace-select,#sn-session-select) {background:transparent;color:#f1f5f9}
+.studio-dark-mode #widget-teaching-notes>div:has(#sn-save-status),.studio-dark-mode #tf-writing {background:#172d29}
+.studio-dark-mode #widget-teaching-notes :is(#sn-save-status,#btn-notes-clear,#sn-btn-cloud-sync,#sn-btn-versions,#sn-btn-custom-tpl,.sn-mode-btn,#btn-notes-close,#sn-btn-minimize,#sn-btn-dock-side) {color:#cbd5e1}
+.studio-dark-mode :is(#zoom-menu-dropdown,#more-tools-dropdown) {background:#152721;color:white}
+.studio-dark-mode #flipbook-bottom-toolbar button:not(.text-white,.text-amber-950),.studio-dark-mode #tf-tools-extra button:not(.text-white,.text-amber-950) {color:#bbd5ce}
+.studio-dark-mode #view-reader :is(#flipbook-bottom-toolbar,#tf-tools-extra,#more-tools-dropdown) button:hover {background:#255c50}
+.studio-dark-mode #sn-editor:is(.sn-wb-grid,.sn-wb-lined,.sn-wb-dots) {background-color:white;color:#182f2b!important}

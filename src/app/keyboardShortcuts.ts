@@ -65,6 +65,8 @@ export function createGlobalKeyDownHandler(): (e: KeyboardEvent) => void {
     // Never hijack OS / browser modifier shortcuts (Cmd/Ctrl/Alt)
     if (e.ctrlKey || e.metaKey || e.altKey) return;
 
+    if (document.getElementById('view-reader-container')?.classList.contains('hidden')) return;
+    if (e.target instanceof HTMLElement && e.target.closest('button, a') && [' ', 'Enter'].includes(e.key)) return;
     const key = (e.key || '').toLowerCase();
     const code = e.code || '';
 
@@ -138,6 +140,7 @@ export function createGlobalKeyDownHandler(): (e: KeyboardEvent) => void {
     if (key === 'c' || code === 'KeyC') {
       if (ensureReaderView()) {
         e.preventDefault();
+        if (!confirm('Xóa toàn bộ chú thích trên trang này?')) return;
         clearAllAnnotations();
         showToast('🗑️ Đã xóa sạch nét vẽ trên trang [C]');
       }

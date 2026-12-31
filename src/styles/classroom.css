@@ -1,0 +1,97 @@
+#view-reader-container {padding:0;background:var(--desk)}
+#view-reader {border:none;border-radius:0;color:var(--ink)}
+#view-reader #flipbook-top-toolbar {height:60px;padding:0 16px;z-index:49;background:var(--paper);border-color:var(--line);gap:6px}
+#flipbook-top-toolbar > div:first-child {gap:7px}
+#flipbook-top-toolbar button {cursor:pointer;border-radius:9px}
+#reader-book-title {color:var(--ink);font-size:14px;letter-spacing:-.3px}
+#flipbook-top-toolbar #btn-top-back-lib {color:var(--accent);background:var(--mint);height:35px}
+#flipbook-top-toolbar :is(#btn-top-audio,#btn-top-notes,#btn-top-scoreboard,#btn-top-timer) {border:none;color:var(--muted);background:transparent;height:35px}
+#flipbook-top-toolbar :is(#btn-top-notes[aria-pressed=true],#btn-top-timer:hover,#btn-top-scoreboard:hover,#btn-top-audio:hover) {background:var(--mint);color:var(--accent)}
+#flipbook-top-toolbar #btn-end-lesson {background:var(--green);color:white;height:35px}
+#studio-workspace-select,#input-page-number,#btn-top-zoom {background:var(--desk);border-color:var(--line);color:var(--ink);border-radius:9px}
+#input-page-number {appearance:textfield}
+#input-page-number::-webkit-inner-spin-button {appearance:none}
+#tf-marks-button,#tf-tools-expand {display:grid;place-items:center;width:33px;height:33px;cursor:pointer;color:var(--muted)}
+#tf-marks-button svg,#tf-tools-expand svg,.tf-menu-option svg {width:17px;height:17px}
+#tf-marks-button.is-marked svg {fill:var(--accent);color:var(--accent)}
+#tf-marks-panel,#tf-tools-extra,#flipbook-bottom-toolbar {
+  background:var(--paper);border-radius:15px;border:1px solid var(--line);padding:6px;
+  box-shadow:0 5px 18px #173e381a,0 1px 3px #163b3212;color:var(--ink);
+}
+#tf-marks-panel {width:208px;position:absolute;left:-90px;top:44px;max-height:50vh;overflow:auto}
+#tf-marks-panel :is(p,small) {display:block;padding:7px 10px;font-size:11px;color:var(--muted)}
+#tf-marks-panel button,.tf-menu-option,.tf-mobile-tools button {padding:9px 10px;display:flex;gap:7px;width:100%;align-items:center;font-size:12px;font-weight:600}
+#tf-marks-panel button:first-child,.tf-menu-option:hover,.tf-mobile-tools button:hover,#tf-marks-panel button:hover {background:var(--mint);color:var(--accent)}
+#more-tools-dropdown {max-height:calc(100dvh - 120px);overflow-y:auto}
+.tf-mobile-tools {display:none}
+#reader-stage {background-color:#eaf0ec;background-image:radial-gradient(#51746922 1px,transparent 1px);background-size:20px 20px;padding:0 0 56px}
+.toolbar-hidden #reader-stage {padding-bottom:0}
+#flipbook-book {box-shadow:none}
+#reader-stage :is(#btn-stage-next,#btn-stage-prev) {border-radius:100%;color:#126957;box-shadow:0 2px 10px #112b221c;z-index:33}
+#flipbook-bottom-toolbar-wrap {bottom:10px;max-width:calc(100% - 16px);width:max-content}
+#flipbook-bottom-toolbar button,#tf-tools-extra button {border-radius:10px}
+#flipbook-bottom-toolbar button:is(.bg-slate-900,.bg-sky-600),#tf-tools-extra button.bg-sky-600 {background-color:var(--green);box-shadow:none}
+#tf-tools-extra:not([hidden]) {display:flex;flex-wrap:wrap;justify-content:center;max-width:min(314px,100%)}
+#tf-tools-expand {flex-shrink:0;background:var(--desk)}
+#tf-tools-expand[aria-expanded=true] {color:var(--accent);background:var(--mint)}
+#flipbook-bottom-toolbar>div:empty {display:none}
+#drawing-style-popover,#reveal-controls-popover {max-width:100%;flex-wrap:wrap;justify-content:center}
+#mobile-bottom-nav {background:var(--paper);border-color:var(--line)}
+#mobile-bottom-nav button {color:var(--muted)}
+#mobile-bottom-nav .mob-icon-box {background:transparent;color:var(--muted);box-shadow:none;border:none}
+#mobile-bottom-nav #mob-nav-upload {background:var(--green);color:white;border:none;margin-top:0}
+#mobile-bottom-nav #mob-nav-library,#mobile-bottom-nav #mob-nav-library .mob-icon-box {color:var(--accent)}
+#modals-root [id^=modal-] > div.bg-white {border-radius:20px;box-shadow:0 15px 60px #102f2a30;color:#1b312d}
+#modals-root .btn-3d {border:none;border-radius:10px;box-shadow:none}
+#modals-root :is(.btn-green,.btn-blue) {background:var(--green)}
+#modals-root :is(input,select,textarea):focus {border-color:var(--accent);outline-color:var(--green)}
+#reader-stage #btn-stage-prev {left:4px}
+#reader-stage #btn-stage-next {right:4px}
+#flipbook-top-toolbar:has(#more-tools-dropdown:not(.hidden)) {z-index:58}
+@media(max-width:767px) {
+  #reader-workspace:has(#widget-teaching-notes:not(.hidden)) #flipbook-bottom-toolbar-wrap {display:none}
+  #reader-workspace:has(#widget-teaching-notes:not(.hidden)) #reader-stage {visibility:hidden}
+}
+@media(min-width:768px) and (max-width:930px) {
+  #reader-stage :is(#btn-stage-prev,#btn-stage-next) {width:30px;height:30px}
+}
+#media-player-dock {border-radius:18px;box-shadow:0 12px 34px #0b241e38}
+body.teaching-mode-active #reader-stage {height:auto!important}
+@media(max-height:760px) {
+  #main-sidebar {gap:17px}
+  #main-sidebar nav button {height:39px}
+  #brand-logo-btn,.tf-header {height:66px}
+  #view-library-container {padding-top:21px}
+  #tf-hero {margin:15px 0 20px}
+  #tf-hero>div {min-height:182px;padding-block:20px}
+  #tf-hero h2 {margin:6px 0 3px}
+  #tf-hero button {margin-top:14px}
+  .tf-shelf {margin:18px 0 12px}
+  #tf-cats {margin-bottom:15px}
+}
+@media(max-width:1240px) {
+  #btn-top-scoreboard span,#btn-top-audio span,#btn-top-timer span {display:none}
+  #flipbook-top-toolbar > div:last-child {gap:2px}
+}
+@media(max-width:1040px) {
+  #btn-top-back-lib span,#reader-book-title {display:none}
+  #studio-workspace-select {display:block;max-width:102px}
+}
+@media(max-width:920px) {
+  #btn-top-scoreboard,#btn-top-timer,#btn-studio-dark-mode,#btn-end-lesson span {display:none}
+  .tf-mobile-tools {display:block}
+}
+@media(max-width:767px) {
+  #view-reader #flipbook-top-toolbar {height:52px;padding:0 7px}
+  #btn-top-notes span,#btn-top-zoom-in,#btn-top-zoom-out,#btn-top-audio,#studio-workspace-select,#btn-end-lesson {display:none}
+  #flipbook-top-toolbar > div:first-child {gap:1px}
+  #flipbook-top-toolbar #btn-top-back-lib {padding:0;width:31px;justify-content:center}
+  #flipbook-top-toolbar button {padding-inline:4px}
+  #tf-marks-panel {left:auto;right:-74px}
+  #tf-marks-button,#btn-top-prev-page,#btn-top-next-page,#btn-top-more-tools {width:28px}
+  #input-page-number {width:34px}
+  #btn-top-zoom {min-width:38px}
+  #flipbook-bottom-toolbar>div:has(>button):not(:has(button+button)) {gap:1px}
+  #flipbook-bottom-toolbar button {width:32px}
+  #flipbook-bottom-toolbar>div:not(:has(button)) {display:none}
+}

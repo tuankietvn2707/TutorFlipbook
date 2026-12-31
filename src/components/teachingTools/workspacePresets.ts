@@ -92,7 +92,9 @@ export function setupWorkspacePresetListeners(): void {
   });
 
   document.getElementById('btn-toggle-toolbar-hide')?.addEventListener('click', () => {
+    document.getElementById('more-tools-dropdown')?.classList.add('hidden');
     const hidden = document.body.classList.toggle('toolbar-hidden');
+    window.dispatchEvent(new Event('resize'));
     showToast(hidden ? '🙈 Đã ẩn thanh công cụ vẽ' : '👁 Đã hiện thanh công cụ vẽ');
   });
 }

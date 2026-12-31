@@ -98,6 +98,7 @@ export function setupBottomToolbarListeners(callbacks: ToolbarCallbacks): void {
   });
 
   document.getElementById('btn-tool-clear')?.addEventListener('click', () => {
+    if (!confirm('Xóa toàn bộ chú thích trên trang này?')) return;
     clearAllAnnotations();
     showToast('🗑️ Đã xóa sạch chú thích trên trang — bấm Hoàn tác [U] nếu xóa nhầm');
   });

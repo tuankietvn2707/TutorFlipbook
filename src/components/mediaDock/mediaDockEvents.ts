@@ -96,7 +96,7 @@ export function setupKeyboardAndStateSubscriptions(): void {
   window.addEventListener('keydown', (e: KeyboardEvent) => {
     const activeEl = document.activeElement as HTMLElement;
     if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT' || activeEl.isContentEditable)) return;
-    if (!appState.get('isMediaDockOpen')) return;
+    if (e.defaultPrevented || e.isComposing || !appState.get('isMediaDockOpen')) return;
 
     if (e.code === 'ArrowLeft' && e.shiftKey) {
       e.preventDefault();

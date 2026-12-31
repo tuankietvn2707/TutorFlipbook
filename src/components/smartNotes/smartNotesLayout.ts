@@ -1,3 +1,4 @@
+import { syncStudentViewNotes } from './smartNotesBroadcast';
 import { NotesDockSide, NotesViewMode } from '../../services/notes/notesTypes';
 import { saveNotesLayoutPrefs } from '../../services/notes/notesDbService';
 import { setupSmartNotesDragResize } from './smartNotesDragResize';
@@ -41,6 +42,10 @@ export function applySmartNotesLayout(): void {
   const { mode, dockSide, splitRatio, floating, minimized } = smartNotesState.prefs;
   const open = smartNotesState.isOpen;
 
+  const select = document.getElementById('studio-workspace-select') as HTMLSelectElement;
+  if (select) select.value = !open || minimized ? 'reading' : mode === 'whiteboard' ? 'whiteboard'
+    : splitRatio >= 0.4 ? 'writing' : select.value === 'listening' ? 'listening' : 'teaching';
+  document.getElementById('btn-top-notes')?.setAttribute('aria-pressed',String(open && !minimized));
   pill?.classList.toggle('hidden', !open || !minimized);
   panel.classList.toggle('hidden', !open || minimized);
   resizer?.classList.toggle('hidden', !open || minimized || mode !== 'split');
@@ -86,6 +91,7 @@ export function applySmartNotesLayout(): void {
     btn.classList.toggle('text-blue-700', mode === m);
   });
 
+  syncStudentViewNotes();
   triggerStageResize();
   schedulePrefsSave();
 }

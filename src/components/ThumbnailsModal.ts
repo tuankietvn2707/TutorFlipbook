@@ -1,4 +1,5 @@
-import { Book } from '../types';
+import { historyForReader } from '../services/readingHistory';
+import { escapeHtml } from '../services/notes/notesSanitizer';
 import { appState } from '../state/appState';
 import { jumpToPage } from './FlipbookReader';
 
@@ -10,11 +11,15 @@ export function renderThumbnailsModalHtml(): string {
       <div class="flex items-center justify-between pb-2 border-b-2 border-slate-100">
         <div class="flex items-center gap-2">
           <i data-lucide="layout-grid" class="w-5 h-5 text-duoBlue"></i>
-          <h3 class="font-black text-base text-slate-800">Danh Sách Tất Cả Trang</h3>
+          <h3 class="font-black text-base text-slate-800">Tìm trang</h3>
         </div>
         <button id="btn-close-thumbnails" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
+      </div>
+      <div class="tf-page-search">
+        <input id="tf-page-search" type="search" placeholder="Tìm số trang" aria-label="Tìm số trang" inputmode="numeric">
+        <button id="tf-only-marks" aria-pressed="false">Đã đánh dấu</button>
       </div>
       <div id="thumbnails-container" class="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 p-1"></div>
     </div>
@@ -30,31 +35,46 @@ export function openThumbnailsModal(): void {
 
   if (!modal || !container || !book) return;
 
-  container.innerHTML = book.pages
-    .map(
-      (pageImg, idx) => `
-    <div 
-      onclick="window.onThumbnailClick(${idx + 1})" 
-      class="border-2 rounded-xl p-1 bg-slate-50 hover:bg-sky-50 cursor-pointer transition flex flex-col items-center gap-1 ${
-        idx + 1 === curPage ? 'border-duoBlue ring-2 ring-duoBlue' : 'border-slate-200'
-      }"
-    >
-      <div class="aspect-[3/4] w-full bg-white rounded-lg overflow-hidden flex items-center justify-center shadow-sm">
-        <img src="${pageImg}" alt="Trang ${idx + 1}" loading="lazy" decoding="async" class="w-full h-full object-contain pointer-events-none" />
-      </div>
-      <span class="font-black text-xs ${idx + 1 === curPage ? 'text-duoBlue' : 'text-slate-600'}">Trang ${idx + 1}</span>
-    </div>
-  `
-    )
-    .join('');
-
+  const marks=historyForReader()[book.id]?.marks || [];
+  const filter=document.getElementById('tf-only-marks')!;
+  const input=document.getElementById('tf-page-search') as HTMLInputElement;
+  input.value='';
+  filter.setAttribute('aria-pressed','false');
+  filter.innerText='Đã đánh dấu (' + marks.length + ')';
+  function draw() {
+    const only=filter.getAttribute('aria-pressed')==='true';
+    const query=input.value.trim();
+    const pages=book.pages.flatMap((src,i)=>{
+      const n=i+1;
+      if ((only && !marks.includes(n)) || !String(n).startsWith(query)) return [];
+      return [`<button type="button" data-page="${n}" aria-current="${n===curPage?'page':'false'}">
+        <img src="${escapeHtml(src)}" loading="lazy" decoding="async" alt="">
+        <span>${marks.includes(n)?'★ ':''}Trang ${n}</span>
+      </button>`];
+    });
+    container.innerHTML=pages.join('') || '<p class="col-span-full text-center">Không có trang phù hợp.</p>';
+  }
+  filter.onclick=()=>{
+    filter.setAttribute('aria-pressed',String(filter.getAttribute('aria-pressed')!=='true'));
+    draw();
+  };
+  input.oninput=draw;
+  input.onkeydown=e=>{
+    if(e.key==='Enter') container.querySelector('button')?.click();
+  };
+  draw();
   modal.classList.remove('hidden');
+  container.querySelector('[aria-current=page]')?.scrollIntoView({block:'nearest'});
+  input.focus();
 }
 
 export function closeThumbnailsModal(): void {
   const modal = document.getElementById('modal-thumbnails');
   modal?.classList.add('hidden');
   const container = document.getElementById('thumbnails-container');
+  const input=document.getElementById('tf-page-search') as HTMLInputElement;
+  input.oninput=input.onkeydown=null;
+  document.getElementById('tf-only-marks')!.onclick=null;
   if (container) {
     container.innerHTML = '';
   }
@@ -62,6 +82,10 @@ export function closeThumbnailsModal(): void {
 
 export function setupThumbnailsListeners(): void {
   document.getElementById('btn-close-thumbnails')?.addEventListener('click', closeThumbnailsModal);
+  document.getElementById('thumbnails-container')?.addEventListener('click',event=>{
+    const page=(event.target as HTMLElement).closest('button')?.dataset.page;
+    if(page) (window as any).onThumbnailClick(Number(page));
+  });
   (window as any).onThumbnailClick = (pageNum: number) => {
     jumpToPage(pageNum);
     closeThumbnailsModal();

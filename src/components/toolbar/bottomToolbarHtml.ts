@@ -34,7 +34,7 @@ export function renderBottomToolbarHtml(): string {
       <button type="button" id="btn-hide-all" class="px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-900 text-white cursor-pointer">Ẩn tất cả</button>
     </div>
 
-    <!-- Main Dock Bar -->
+    <div id="tf-tools-extra" hidden></div>
     <div id="flipbook-bottom-toolbar" class="bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl shadow-lg p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full">
       
       <!-- Group 1: Pointer, Drawing, Text & Shapes -->
@@ -138,6 +138,7 @@ export function renderBottomToolbarHtml(): string {
         </button>
       </div>
 
+      <button id="tf-tools-expand" title="Công cụ khác" aria-expanded="false"><i data-lucide="ellipsis"></i></button>
     </div>
   </div>
   `;

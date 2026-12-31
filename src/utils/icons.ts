@@ -13,7 +13,8 @@ import {
   Smartphone, Sparkles, Square, StickyNote, SunMedium, Table, Trash, Trash2,
   Trophy, Type, Undo2, Upload, UploadCloud, User, UserCheck,
   Video, Volume1, Volume2, VolumeX, WifiOff, X,
-  Zap,
+  Zap, Star, Library, Bookmark, BookmarkPlus, Moon, ArrowRight, ChevronDown, BookMarked, GraduationCap,
+  SlidersHorizontal, Files, PanelLeftClose, PanelLeftOpen, Ellipsis, Scan, MonitorPlay,
 } from 'lucide';
 
 // Only ship the icons used by templates and dynamic media controls.
@@ -31,7 +32,8 @@ const icons = {
   Smartphone, Sparkles, Square, StickyNote, SunMedium, Table, Trash, Trash2,
   Trophy, Type, Undo2, Upload, UploadCloud, User, UserCheck,
   Video, Volume1, Volume2, VolumeX, WifiOff, X,
-  Zap,
+  Zap, Star, Library, Bookmark, BookmarkPlus, Moon, ArrowRight, ChevronDown, BookMarked, GraduationCap,
+  SlidersHorizontal, Files, PanelLeftClose, PanelLeftOpen, Ellipsis, Scan, MonitorPlay,
 };
 
 export function refreshLucideIcons(): void {

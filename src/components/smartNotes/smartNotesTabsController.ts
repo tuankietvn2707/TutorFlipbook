@@ -20,10 +20,13 @@ export async function refreshSessionsDropdown(bookId: string): Promise<void> {
   const datalist = document.getElementById('sn-students-datalist');
   try {
     const [sessions, students] = await Promise.all([listSessionsForBook(bookId), listStudents()]);
+    if (appState.get('currentBook')?.id !== bookId) return;
     smartNotesState.sessions = sessions;
     smartNotesState.students = students;
     if (!smartNotesState.activeSession || smartNotesState.activeSession.bookId !== bookId) {
-      smartNotesState.activeSession = sessions[0] || (await getOrCreateActiveSession(bookId));
+      const session = sessions[0] || (await getOrCreateActiveSession(bookId));
+      if (appState.get('currentBook')?.id !== bookId) return;
+      smartNotesState.activeSession = session;
       if (!sessions.length) smartNotesState.sessions = [smartNotesState.activeSession];
     }
     if (select) {
@@ -70,7 +73,7 @@ export function updateSpreadPagePicker(): void {
 export async function switchNotesTab(tab: NotesTabId): Promise<void> {
   if (smartNotesState.activeTab === 'lesson' || smartNotesState.activeTab === 'page') {
     const ok = await flushSmartNotesSave();
-    if (!ok) showToast('⚠️ Không thể lưu vào DB — bản nháp đã được giữ an toàn.');
+    if (!ok) { showToast('Hãy thử lưu lại ghi chú trước khi chuyển mục.'); return; }
   }
   smartNotesState.activeTab = tab;
 
@@ -99,7 +102,7 @@ export async function switchNotesTab(tab: NotesTabId): Promise<void> {
 export async function switchNoteVisibility(vis: NoteVisibility): Promise<void> {
   smartNotesState.isTransitioningVisibility = true;
   try {
-    await flushSmartNotesSave();
+    if (!await flushSmartNotesSave()) return;
     smartNotesState.visibility = vis;
     const isPrivate = vis === 'private';
     document.getElementById('sn-private-banner')?.classList.toggle('hidden', !isPrivate);
@@ -112,6 +115,7 @@ export async function switchNoteVisibility(vis: NoteVisibility): Promise<void> {
     await loadActiveScopedNote();
   } finally {
     smartNotesState.isTransitioningVisibility = false;
+    syncStudentViewNotes();
   }
 }
 
@@ -136,13 +140,13 @@ export function setupSessionAndTabsListeners(): void {
   document.getElementById('sn-vis-private')?.addEventListener('click', () => void switchNoteVisibility('private'));
 
   document.getElementById('sn-page-left-btn')?.addEventListener('click', async () => {
-    await flushSmartNotesSave();
+    if (!await flushSmartNotesSave()) return;
     smartNotesState.selectedPageNoteNumber = appState.get('currentPage') || 1;
     updateSpreadPagePicker();
     await loadActiveScopedNote();
   });
   document.getElementById('sn-page-right-btn')?.addEventListener('click', async () => {
-    await flushSmartNotesSave();
+    if (!await flushSmartNotesSave()) return;
     smartNotesState.selectedPageNoteNumber = (appState.get('currentPage') || 1) + 1;
     updateSpreadPagePicker();
     await loadActiveScopedNote();

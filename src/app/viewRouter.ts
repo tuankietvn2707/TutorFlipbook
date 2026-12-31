@@ -1,3 +1,5 @@
+import { historyForReader, resumeBook } from '../services/readingHistory';
+import { starterBooks } from '../components/library/starterLessons';
 import { Book } from '../types';
 import { appState } from '../state/appState';
 import { loadAllBooksFromDB, loadBookById } from '../services/dbService';
@@ -12,6 +14,9 @@ export function showLibraryView(): void {
   void import('../components/smartNotes/smartNotesPersistence').then(({ flushSmartNotesSave }) => flushSmartNotesSave());
   void import('../services/annotationService').then(({ flushAllPendingAnnotationSaves }) => flushAllPendingAnnotationSaves());
   cleanupFlipbookReader();
+  document.body.classList.remove('teaching-mode-active');
+  appState.set('isTeachingMode', false);
+  appState.set('isMediaDockOpen', false);
   appState.set('currentBook', null);
 
   document.getElementById('view-reader-container')?.classList.add('hidden');
@@ -34,11 +39,8 @@ export function showLibraryView(): void {
 export async function showReaderView(): Promise<void> {
   const curBook = appState.get('currentBook');
   const allBooks = appState.get('allBooks');
-  if (!curBook && allBooks.length > 0) {
-    return handleOpenBook(allBooks[0]);
-  } else if (!curBook) {
-    showToast('⚠️ Bạn chưa chọn cuốn sách nào để đọc');
-    return;
+  if (!curBook) {
+    return handleOpenBook(resumeBook(allBooks.length ? allBooks : starterBooks));
   }
 
   document.getElementById('view-library-container')?.classList.add('hidden');
@@ -58,7 +60,7 @@ export async function handleOpenBook(bookOrId: Book | string): Promise<void> {
   if (typeof bookOrId === 'string') {
     const idToFind = bookOrId.trim();
     const decodedId = decodeURIComponent(idToFind);
-    book = allBooks.find(b =>
+    book = [...allBooks, ...starterBooks].find(b =>
       b.id === idToFind ||
       b.id === decodedId ||
       encodeURIComponent(b.id) === idToFind ||
@@ -82,7 +84,7 @@ export async function handleOpenBook(bookOrId: Book | string): Promise<void> {
 
   showLoader(true, 'Đang tải trang sách và bài nghe…');
   try {
-    book = await resolveBook(book.id);
+    book = starterBooks.find(b => b === book) || await resolveBook(book.id);
   } catch {
     showToast('Không thể mở sách vì thiếu trang hoặc bài nghe. Kiểm tra kết nối rồi thử lại.');
     return;
@@ -100,7 +102,8 @@ export async function handleOpenBook(bookOrId: Book | string): Promise<void> {
   }
 
   showReaderView();
-  await openBookInReader(book);
+  const page = historyForReader()[book.id]?.page || 1;
+  await openBookInReader(book, Number.isInteger(page) ? page - 1 : 0);
 }
 
 export async function initAppBooks(): Promise<void> {

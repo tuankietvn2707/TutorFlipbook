@@ -97,7 +97,7 @@ export function setupSmartNotesToolbarListeners(): void {
   document.getElementById('btn-notes-clear')?.addEventListener('click', async () => {
     if (!editor.innerHTML.trim()) return;
     smartNotesState.lastClearedHtml = editor.innerHTML;
-    await flushSmartNotesSave('clear_backup');
+    if (!await flushSmartNotesSave('clear_backup')) return;
     editor.innerHTML = '';
     smartNotesState.isDirty = true;
     await flushSmartNotesSave();

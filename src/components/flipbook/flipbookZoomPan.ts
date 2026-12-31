@@ -1,3 +1,4 @@
+import { resizeAnnotationCanvas } from '../../services/annotationService';
 import { appState } from '../../state/appState';
 import {
   getZoomLevel,
@@ -14,11 +15,12 @@ export function applyTransform(): void {
   const zoomLevel = getZoomLevel();
   if (container) {
     container.style.transform = `translate3d(${panOffset.x}px, ${panOffset.y}px, 0) scale(${zoomLevel})`;
+    requestAnimationFrame(resizeAnnotationCanvas);
   }
 }
 
 export function setZoom(lvl: number): void {
-  const clamped = Math.max(1.0, Math.min(4.0, lvl));
+  const clamped = Math.max(0.5, Math.min(4.0, lvl));
   setZoomLevelState(clamped);
   if (clamped === 1.0) {
     setPanOffset(0, 0);
@@ -93,6 +95,7 @@ export function setupPanListeners(): void {
   let panRafId: number | null = null;
 
   stage.addEventListener('mousedown', (e) => {
+    if ((e.target as Element).closest('button, input, #annotation-canvas, #annotation-overlay-layer, [contenteditable]')) return;
     if (getIsPanToolActive() || getZoomLevel() > 1.0) {
       const panOffset = getPanOffset();
       isPanning = true;

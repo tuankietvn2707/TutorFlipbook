@@ -1,8 +1,10 @@
+import { setupWorkspaceTools } from '../components/toolbar/workspaceTools';
+import { setupVersionCheck } from './versionCheck';
+import { setupReaderMarks } from '../components/flipbook/readerMarks';
 import { bookSummary } from '../services/bookIntegrity';
 import { appState } from '../state/appState';
 import { Book } from '../types';
 import { showToast } from '../utils/toast';
-import { setupAnnotationListeners } from '../services/annotationService';
 import { setupSidebarListeners } from '../components/Sidebar';
 import { setupHeaderListeners, updateHeaderStats } from '../components/Header';
 import { setupLibraryListeners, renderLibraryGrid } from '../components/LibraryView';
@@ -26,6 +28,15 @@ import { setupEndLessonModalListeners } from '../components/export/EndLessonModa
 import { handleOpenBook, showLibraryView, showReaderView } from './viewRouter';
 
 export function initializeAppListeners(): void {
+  setupReaderMarks();
+  setupWorkspaceTools();
+  document.getElementById('dropzone')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      document.getElementById('file-pdf-input')?.click();
+    }
+  });
+  setupVersionCheck();
   setupSidebarListeners({
     onShowLibrary: showLibraryView,
     onResumeReader: showReaderView,
@@ -116,5 +127,5 @@ export function initializeAppListeners(): void {
 
   setupPwaListeners();
   setupEndLessonModalListeners();
-  setupAnnotationListeners();
+
 }

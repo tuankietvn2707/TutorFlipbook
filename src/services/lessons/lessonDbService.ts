@@ -132,7 +132,19 @@ export async function createLessonSession(params: {
   return saveLessonSession(session);
 }
 
+const pendingSessions = new Map<string, Promise<LessonSession>>();
+
 export async function getOrCreateActiveSession(bookId: string): Promise<LessonSession> {
+  assertLibrarySession();
+  const pending = pendingSessions.get(bookId);
+  if (pending) return pending;
+  const request = findOrCreateSession(bookId);
+  pendingSessions.set(bookId, request);
+  try { return await request; }
+  finally { pendingSessions.delete(bookId); }
+}
+
+async function findOrCreateSession(bookId: string): Promise<LessonSession> {
   const existing = await listSessionsForBook(bookId, false);
   if (existing.length > 0) return existing[0];
   return createLessonSession({ bookId, studentName: 'Quick Session', isQuickSession: true });

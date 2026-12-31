@@ -4,3 +4,9 @@
 @import "./styles/reader.css";
 @import "./styles/smartNotes.css";
 @import "./styles/studioTheme.css";
+
+@import "./styles/workspace.css";
+@import "./styles/shelf.css";
+@import "./styles/classroom.css";
+@import "./styles/writing.css";
+@import "./styles/dialogs.css";

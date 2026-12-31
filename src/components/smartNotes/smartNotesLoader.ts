@@ -75,24 +75,43 @@ export async function loadActiveScopedNote(): Promise<void> {
     }
 
     const pageIdx = Math.max(0, (appState.get('currentPage') || 1) - 1);
-    void import('../../services/annotationService').then(({ switchAnnotationContext }) =>
-      switchAnnotationContext(bookId, smartNotesState.activeSession!.id, pageIdx)
-    );
+    const session = smartNotesState.activeSession;
+    void import('../../services/annotationService').then(({ switchAnnotationContext }) => {
+      if (myLoadGen === smartNotesState.loadGeneration && session === smartNotesState.activeSession &&
+          appState.get('currentBook')?.id === bookId && appState.get('currentPage') === pageIdx + 1) {
+        return switchAnnotationContext(bookId, session.id, pageIdx);
+      }
+    });
   } catch (err: any) {
     if (myLoadGen !== smartNotesState.loadGeneration) return;
     setSaveStatusBadge('error', err?.message || 'Không thể tải ghi chú');
   }
 }
 
+let opening: {id:string; task:Promise<void>} | undefined;
 export async function loadSmartNoteForBook(bookId: string): Promise<void> {
+  if (opening?.id === bookId) return opening.task;
+  const task = openBookNotes(bookId);
+  opening = {id:bookId, task};
+  try { await task; } finally { if (opening?.task === task) opening = undefined; }
+}
+
+async function openBookNotes(bookId: string): Promise<void> {
   if (smartNotesState.isDirty) {
     const ok = await flushSmartNotesSave('autosave');
     if (!ok) showToast('⚠️ Ghi chú cũ chưa lưu vào DB — đã giữ bản nháp khẩn cấp.');
   }
+  if (bookId !== (appState.get('currentBook')?.id || 'default')) return;
   clearStudentViewStage();
   smartNotesState.activeBookId = bookId;
   smartNotesState.selectedPageNoteNumber = appState.get('currentPage') || 1;
+  if (!appState.get('currentBook')) {
+    smartNotesState.loadGeneration++;
+    smartNotesState.activeSession = null;
+    return;
+  }
   await refreshSessionsDropdown(bookId);
+  if (appState.get('currentBook')?.id !== bookId) return;
   updateSpreadPagePicker();
   await loadActiveScopedNote();
   syncStudentViewPage();

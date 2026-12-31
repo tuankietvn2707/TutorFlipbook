@@ -20,7 +20,7 @@ function computePageDimensions(): { pageWidth: number; pageHeight: number; isMob
     ? stageEl.clientWidth
     : (isMobile ? window.innerWidth - 16 : window.innerWidth - 48);
   const stageHeight = (stageEl && stageEl.clientHeight > 100)
-    ? stageEl.clientHeight
+    ? stageEl.clientHeight - (document.body.classList.contains('toolbar-hidden') ? 0 : 56)
     : (window.innerHeight - 120);
 
   let pageWidth: number;
@@ -34,7 +34,7 @@ function computePageDimensions(): { pageWidth: number; pageHeight: number; isMob
       pageWidth = Math.floor(pageHeight / 1.414);
     }
   } else {
-    pageWidth = Math.max(260, Math.floor(Math.min((stageWidth - 48) / 2, (stageHeight - 40) / 1.414)));
+    pageWidth = Math.max(140, Math.floor(Math.min((stageWidth - 90) / 2, (stageHeight - 40) / 1.414)));
     pageHeight = Math.floor(pageWidth * 1.414);
     if (pageHeight > stageHeight - 40) {
       pageHeight = stageHeight - 40;
@@ -81,6 +81,12 @@ export function initPageFlip(book: Book, initialPage = 0): void {
 
   const { pageWidth, pageHeight, isMobile } = computePageDimensions();
 
+  function centerCover(index: number) {
+    if (!container || isMobile || pagesToRender.length < 2) return;
+    const back = index === pagesToRender.length - 1 && pagesToRender.length % 2 === 0;
+    container.style.translate = index === 0 ? '-25% 0' : back ? '25% 0' : '';
+  }
+  centerCover(initialPage);
   pagesToRender.forEach((pageDataUrl, idx) => {
     const pageDiv = document.createElement('div');
     const isCover = idx === 0 || idx === pagesToRender.length - 1;
@@ -115,9 +121,9 @@ export function initPageFlip(book: Book, initialPage = 0): void {
         width: pageWidth,
         height: pageHeight,
         size: 'fixed',
-        minWidth: 260,
+        minWidth: 140,
         maxWidth: 1400,
-        minHeight: 360,
+        minHeight: 198,
         maxHeight: 1800,
         maxShadowOpacity: 0.25,
         showCover: true,
@@ -132,6 +138,7 @@ export function initPageFlip(book: Book, initialPage = 0): void {
       instance.loadFromHTML(container.querySelectorAll('.page-flip-sheet'));
       instance.on('flip', (e: any) => {
         const pageIndex = e.data;
+        centerCover(pageIndex);
         const displayPage = pageIndex + 1;
         appState.set('currentPage', displayPage);
         const curInput = document.getElementById('input-page-number') as HTMLInputElement;
@@ -159,7 +166,7 @@ export function initPageFlip(book: Book, initialPage = 0): void {
   }
 
   appState.update({
-    currentBook: book,
+    ...(appState.get('currentBook') === book ? {} : {currentBook:book}),
     totalPages: book.pages.length,
     currentPage: initialPage + 1
   });

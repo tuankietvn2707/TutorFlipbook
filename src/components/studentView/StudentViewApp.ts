@@ -61,7 +61,7 @@ export function mountStudentViewApp(root: HTMLElement): void {
 
   root.innerHTML = `
   <div class="h-screen w-screen flex flex-col bg-[#F6F8FC] text-[#172033] overflow-hidden select-none">
-    <header class="h-11 px-4 bg-white border-b border-slate-200 flex items-center justify-between shrink-0">
+    <header id="tf-student-header" class="h-11 px-4 bg-white border-b border-slate-200 flex items-center justify-between shrink-0">
       <div class="flex items-center gap-2 min-w-0">
         <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
         <span id="sv-book-title" class="text-sm font-bold text-slate-900 truncate">Đang kết nối với màn hình Giáo viên...</span>
@@ -88,7 +88,7 @@ export function mountStudentViewApp(root: HTMLElement): void {
 
       <aside id="sv-notes-panel" class="hidden w-[32%] min-w-[280px] max-w-[460px] h-full bg-white border-l border-slate-200 flex flex-col overflow-hidden">
         <div class="px-3.5 py-2.5 bg-[#F6F8FC] border-b border-slate-200 text-xs font-bold text-[#2563EB]">
-          📝 Ghi chú bài học
+          Ghi chú bài học
         </div>
         <div id="sv-notes-body" class="sn-editor flex-1 p-4 overflow-y-auto text-[16px] leading-relaxed select-text"></div>
       </aside>
@@ -96,9 +96,10 @@ export function mountStudentViewApp(root: HTMLElement): void {
   </div>
   `;
 
-  window.addEventListener('resize', () => {
+  const pages = document.getElementById('sv-pages-images');
+  if (pages) new ResizeObserver(() => {
     if (lastAnnotations.length) renderStudentAnnotations(lastAnnotations);
-  });
+  }).observe(pages);
 
   const applyMessage = (msg: StudentViewPayload) => {
     if (msg.type === 'CLEAR_STAGE') {

@@ -1,0 +1,56 @@
+#modals-root .card-3d {content-visibility:visible;border:0;transform:none}
+#modals-root [id^=modal-] {background-color:#102a2894;color:#192f2c}
+#modals-root :is(h3,label) {letter-spacing:0;text-transform:none}
+#modals-root :is(.border-b-2,.border-t-2) {border-width:0 0 1px}
+#modals-root .border-t-2 {border-width:1px 0 0}
+#modals-root :is(#modal-upload,#modal-cloud-sync,#modal-batch-media) :is(input:not([type=checkbox]),select) {
+  font-weight:500;font-size:13px;color:#192f2c;border:1px solid #d6e2dd;background-color:#fbfcfb;
+  border-radius:10px;padding:10px 12px;
+}
+#modals-root #modal-upload>div {width:min(100%,630px);max-width:none;margin:auto;display:flex;flex-direction:column;max-height:94dvh}
+#modal-upload>div>div:nth-child(2) {display:grid;grid-template-columns:1fr 1fr;gap:14px;min-height:0}
+#modal-upload>div>div:nth-child(2)>* {grid-column:span 2;margin:0}
+#modal-upload>div>div:nth-child(2)>div:has(>select) {grid-column:span 1}
+#modal-upload :is(label,p) {font-weight:600;font-size:12px}
+#modal-upload #dropzone {border:1.5px dashed #6ba995;background:#eff9f5;padding:15px 9px;gap:4px}
+#modal-upload #dropzone:hover,#modal-upload #dropzone:focus-visible {background:#dbf5e9;outline:2px solid var(--green)}
+#dropzone>div,#modal-upload .card-3d>div:first-child .w-9 {background:#d9eee5;color:var(--green);height:36px;width:36px;border-radius:10px}
+#modal-upload #dropzone>p:first-of-type {font-weight:750;font-size:14px}
+#modals-root :is(#modal-upload,#modal-batch-media) .border-2 {border:1px solid #d6e2dd;background:#f7faf9}
+#modals-root .btn-purple {background:#255d56}
+#modals-root .btn-green:hover {background:#084b40}
+#modal-end-lesson>div>div:first-child {background:#f2faf5;padding:18px}
+#modal-end-lesson h3 {font-size:18px;letter-spacing:-.4px}
+#modal-end-lesson input {accent-color:var(--green)}
+#el-preview-textarea {background:#fcfcf9;color:#243b35;font:500 14px/1.7 'Plus Jakarta Sans',sans-serif;resize:vertical;min-height:140px}
+#modal-end-lesson button:not(#el-btn-close) {padding:9px 13px;border-radius:9px;font-size:12px}
+#el-btn-docx,#el-btn-pdf {background-color:var(--green);color:white}
+#media-player-dock {background-color:#122d29f5;max-height:90dvh;overflow-y:auto}
+#apple-artwork-container {background:linear-gradient(135deg,#43917c,#186c5c)}
+#media-dock-player-content :has(> #btn-ab-loop) {flex-wrap:wrap}
+#tf-student-header {height:53px;border-color:#dfeae5}
+#sv-stage {background:#ecf2ef;min-width:0}
+#sv-page-badge,#sv-notes-panel>div:first-child {color:#175b4c;background:#e3f3ec;font-size:13px}
+#sv-notes-body {line-height:1.8;font-size:clamp(17px,1.55vw,26px);padding:20px;overflow-wrap:anywhere}
+@media(max-width:767px) {
+  #tf-student-header+main {flex-direction:column}
+  #sv-notes-panel {height:38%;width:100%;max-width:100%;min-width:0;border:0}
+  #modal-upload>div {padding:16px}
+  #modal-upload>div>div:last-child>div:first-child {display:none}
+  #modal-upload>div>div:last-child {justify-content:flex-end}
+  #modal-upload h3 {font-size:16px}
+  #modal-upload>div>div:nth-child(2)>div:has(>select) {min-width:0}
+}
+#tf-show-print,.tf-page-search button {background:#e2f3eb;color:#14624c;font-weight:700;cursor:pointer}
+#tf-print-view {padding:20px 22px;min-height:240px;line-height:1.65;font-size:14px;color:#183a32;border:1px solid #dfe8e5;border-radius:13px;overflow-wrap:anywhere;user-select:text}
+#tf-print-view h1 {font-weight:800;font-size:21px;color:#14624c}
+#tf-print-view h2 {font-weight:750;font-size:17px;padding-bottom:6px;border-bottom:1px solid #e3ece8}
+#tf-print-view h3 {font-weight:700}
+#tf-print-view p {margin:5px 0}
+.tf-page-search {display:flex;gap:10px;font-size:12px;align-items:center}
+.tf-page-search input {min-width:0;width:50%;padding:9px;border:1px solid #dfe8e5;border-radius:10px}
+.tf-page-search button {padding:10px;border-radius:9px}
+.tf-page-search button[aria-pressed=true] {background:#126957;color:white}
+#thumbnails-container button {padding:7px;border:1px solid #e0e9e6;border-radius:12px;font-size:12px;font-weight:600;cursor:pointer}
+#thumbnails-container button:hover,#thumbnails-container button[aria-current=page] {background:#e2f3eb;border-color:#19705b}
+#thumbnails-container img {width:100%;aspect-ratio:1/1.414;object-fit:contain;margin-bottom:8px}

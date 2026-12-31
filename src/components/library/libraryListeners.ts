@@ -2,95 +2,102 @@ import { Book, CategoryFilter } from '../../types';
 import { appState } from '../../state/appState';
 import { openBatchMediaModal } from '../BatchMediaModal';
 import { renderLibraryGrid } from '../LibraryView';
+import { changeProgress, historyForReader } from '../../services/readingHistory';
+import { starterBooks } from './starterLessons';
+import { Section, sections } from './libraryViewTemplate';
+import { toggleDarkMode } from '../teachingTools/workspacePresets';
+import { openSmartNotesInMode } from '../teachingTools/notesBoardWidget';
 
 let onlyWithAudio = false;
-let sortBy: 'recent' | 'title' | 'audio' | 'pages' = 'recent';
-
+let sortBy = 'recent';
+let section: Section = 'library';
+let list = false;
 export function getLibraryFilterState() {
-  return { onlyWithAudio, sortBy };
+  return {onlyWithAudio,sortBy,section,list};
 }
 
 export function setupLibraryListeners(callbacks: {
-  onOpenBook: (book: Book) => void;
-  onDeleteBook: (book: Book) => void;
-  onOpenUpload?: () => void;
-  onOpenBatchMedia?: (bookId?: string) => void;
-}): void {
-  (window as any).onBookCardClick = (id: string, e?: Event) => {
-    if (e) e.preventDefault();
-    const books = appState.get('allBooks');
-    const book = books.find(b => b.id === id || b.id === decodeURIComponent(id));
-    callbacks.onOpenBook(book || ({ id } as Book));
+  onOpenBook: (book:Book)=>void;
+  onDeleteBook: (book:Book)=>void;
+  onOpenUpload?: ()=>void;
+  onOpenBatchMedia?: (bookId?:string)=>void;
+}):void {
+  const el = (id:string)=>document.getElementById(id)!;
+  const search = el('header-search-input') as HTMLInputElement;
+  const sort = el('select-library-sort') as HTMLSelectElement;
+  const lookup = (id:string)=>appState.get('allBooks').find(b=>b.id===id) || starterBooks.find(b=>b.id===id);
+  const reset = (next:Section)=>{
+    section=next;
+    sort.value=sortBy=next==='recent'?'opened':'recent';
+    onlyWithAudio=false;
+    appState.set('currentCategory','all');
+    appState.set('searchQuery','');
+    search.value='';
+    el('btn-clear-search').classList.add('hidden');
+    el('view-library-container').scrollTop=0;
+    renderLibraryGrid();
   };
-
-  document.querySelectorAll('.btn-lib-cat').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const cat = (btn.getAttribute('data-category') || 'all') as CategoryFilter;
-      appState.set('currentCategory', cat);
-      document.querySelectorAll('.btn-lib-cat').forEach(el => {
-        const active = el.getAttribute('data-category') === cat;
-        el.className = active
-          ? 'btn-lib-cat px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-xs transition cursor-pointer whitespace-nowrap shrink-0'
-          : 'btn-lib-cat px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer whitespace-nowrap shrink-0';
-      });
+  try { list=localStorage.getItem('tf-shelf-view')==='list'; } catch {}
+  for (const key of Object.keys(sections) as Section[]) el('nav-btn-'+key).onclick=()=>reset(key);
+  el('brand-logo-btn').onclick=el('header-mobile-brand-btn').onclick=el('tf-reset').onclick=()=>reset('library');
+  el('mobile-section').onchange=e=>reset((e.target as HTMLSelectElement).value as Section);
+  el('tf-theme').onclick=()=>toggleDarkMode();
+  for (const mode of ['grid','list']) el('tf-'+mode).onclick=()=>{
+    list=mode==='list';
+    try { localStorage.setItem('tf-shelf-view',mode); } catch {}
+    renderLibraryGrid();
+  };
+  document.querySelectorAll<HTMLButtonElement>('.btn-lib-cat').forEach(btn=>{
+    btn.onclick=()=>{
+      appState.set('currentCategory',btn.dataset.category as CategoryFilter);
       renderLibraryGrid();
-    });
+    };
   });
-
-  const audioOnlyBtn = document.getElementById('btn-filter-audio-only');
-  audioOnlyBtn?.addEventListener('click', () => {
-    onlyWithAudio = !onlyWithAudio;
-    audioOnlyBtn.className = onlyWithAudio
-      ? 'px-3 py-1.5 rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-700 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0'
-      : 'px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0';
+  el('btn-filter-audio-only').onclick=()=>{
+    onlyWithAudio=!onlyWithAudio;
     renderLibraryGrid();
-  });
-
-  document.getElementById('select-library-sort')?.addEventListener('change', (e: any) => {
-    sortBy = e.target.value;
-    renderLibraryGrid();
-  });
-
-  const libContainer = document.getElementById('view-library-container');
-  if (libContainer) {
-    libContainer.addEventListener('click', (e) => {
-      const target = e.target as HTMLElement;
-      if (target.closest('button') && !target.closest('.book-open-trigger')) return;
-
-      const trigger = target.closest('.book-open-trigger') as HTMLElement;
-      if (trigger) {
-        const mouseEvent = e as MouseEvent;
-        if (!mouseEvent.ctrlKey && !mouseEvent.metaKey && mouseEvent.button === 0) {
-          e.preventDefault();
-          const id = trigger.getAttribute('data-book-id');
-          if (id) {
-            const books = appState.get('allBooks');
-            const book = books.find(b => b.id === id || b.id === decodeURIComponent(id));
-            callbacks.onOpenBook(book || ({ id } as Book));
-          }
-        }
-      }
-    });
-  }
-
-  (window as any).onBookDeleteClick = (id: string) => {
-    const book = appState.get('allBooks').find(b => b.id === id);
-    if (book) callbacks.onDeleteBook(book);
   };
-
-  (window as any).onBookVideoClick = (id: string) => {
-    const book = appState.get('allBooks').find(b => b.id === id);
-    if (book && book.videoUrl && (window as any).openVideoModalGlobal) {
-      (window as any).openVideoModalGlobal(book.videoUrl, book.title);
+  sort.onchange=()=>{sortBy=sort.value; renderLibraryGrid();};
+  window.addEventListener('keydown',e=>{
+    if (document.querySelector('#modals-root [id^=modal-]:not(.hidden)')) return;
+    if ((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==='k' && search.getClientRects().length && !e.isComposing) {
+      e.preventDefault(); search.focus(); search.select();
+    }
+  });
+  const actions: Record<string,(book:Book)=>void>={
+    delete: callbacks.onDeleteBook,
+    media: book=>(callbacks.onOpenBatchMedia || openBatchMediaModal)(book.id),
+    video: book=>{if(book.videoUrl) (window as any).openVideoModalGlobal?.(book.videoUrl,book.title);},
+    favorite: book=>{
+      changeProgress(book.id,{favorite:!historyForReader()[book.id]?.favorite});
+      renderLibraryGrid();
     }
   };
-
-  (window as any).onBookAddAudioClick = (id: string) => {
-    if (callbacks.onOpenBatchMedia) callbacks.onOpenBatchMedia(id);
-    else openBatchMediaModal(id);
-  };
-
-  if (callbacks.onOpenUpload) {
-    document.getElementById('btn-empty-upload')?.addEventListener('click', callbacks.onOpenUpload);
-  }
+  el('view-library-container').addEventListener('click',async e=>{
+    const target=e.target as HTMLElement;
+    const id=target.closest<HTMLElement>('[data-teach]')?.dataset.teach;
+    if (id) {
+      const book=lookup(id);
+      if (book) await callbacks.onOpenBook(book);
+      if(appState.get('currentBook')?.id===id) openSmartNotesInMode('split');
+      return;
+    }
+    const action=target.closest<HTMLElement>('[data-action]')?.dataset.action;
+    if(action){
+      const book=lookup(target.closest<HTMLElement>('[data-id]')?.dataset.id || '');
+      if(book) actions[action]?.(book);
+      return;
+    }
+    const link=target.closest<HTMLElement>('.book-open-trigger');
+    if(!link || e.metaKey || e.ctrlKey || e.shiftKey || e.button!==0) return;
+    e.preventDefault();
+    const book=lookup(link.dataset.bookId || '');
+    if(book) callbacks.onOpenBook(book);
+  });
+  const api=window as any;
+  api.onBookCardClick=(id:string,e?:Event)=>{e?.preventDefault();const book=lookup(id);if(book) callbacks.onOpenBook(book);};
+  api.onBookDeleteClick=(id:string)=>{const b=lookup(id);if(b) actions.delete(b);};
+  api.onBookVideoClick=(id:string)=>{const b=lookup(id);if(b) actions.video(b);};
+  api.onBookAddAudioClick=(id:string)=>(callbacks.onOpenBatchMedia||openBatchMediaModal)(id);
+  if(callbacks.onOpenUpload) el('btn-empty-upload').onclick=callbacks.onOpenUpload;
 }

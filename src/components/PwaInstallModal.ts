@@ -13,7 +13,7 @@ export function renderPwaInstallModalHtml(): string {
         <div class="flex items-center gap-3">
           ${renderBrandLogoSvg(44)}
           <div>
-            <h3 class="font-black text-base sm:text-lg text-slate-800 leading-tight">Cài Đặt / Ghim BIBLIO 3D</h3>
+            <h3 class="font-black text-base sm:text-lg text-slate-800 leading-tight">Cài Đặt / Ghim TutorFlipbook</h3>
             <p class="text-xs font-bold text-slate-500">Trải nghiệm đọc sách & nghe audio như ứng dụng native</p>
           </div>
         </div>

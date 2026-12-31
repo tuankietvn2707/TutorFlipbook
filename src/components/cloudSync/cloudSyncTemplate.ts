@@ -13,8 +13,8 @@ export function renderCloudSyncModalHtml(): string {
             <i data-lucide="cloud" class="w-5 h-5"></i>
           </div>
           <div>
-            <h3 class="font-extrabold text-base text-slate-900 leading-tight">Đồng Bộ Đám Mây Firebase</h3>
-            <p class="text-[11px] font-medium text-slate-500">Hỗ trợ Google & Email/Mật khẩu (cùng Email = cùng thư viện)</p>
+            <h3 class="font-extrabold text-base text-slate-900 leading-tight">Tài khoản và đồng bộ</h3>
+            <p class="text-[11px] font-medium text-slate-500">Đăng nhập với Google hoặc email để mở thư viện trên thiết bị khác.</p>
           </div>
         </div>
         <button type="button" id="btn-close-cloud-modal" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400 cursor-pointer">

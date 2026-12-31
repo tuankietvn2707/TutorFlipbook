@@ -11,8 +11,8 @@ export function renderUploadModalHtml(): string {
             <i data-lucide="file-up" class="w-5 h-5"></i>
           </div>
           <div>
-            <h3 class="font-black text-lg text-slate-800">Thêm Sách PDF & Đính Kèm Media</h3>
-            <p class="text-[11px] font-bold text-slate-500">Render 100% trang PDF + Đính kèm hàng loạt bài nghe Audio / Video</p>
+            <h3 class="font-bold text-lg text-slate-800">Thêm sách vào thư viện</h3>
+            <p class="text-[11px] font-bold text-slate-500">Chọn sách PDF, sau đó thêm bài nghe hoặc video nếu cần.</p>
           </div>
         </div>
         <button id="btn-close-upload-modal" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-600">
@@ -25,14 +25,14 @@ export function renderUploadModalHtml(): string {
         
         <!-- Combined Multi-File Dropzone (PDF + MP3s) -->
         <div 
-          id="dropzone" 
+          id="dropzone" role="button" tabindex="0"
           class="border-4 border-dashed border-duoBlue/40 bg-duoBlue/5 hover:bg-duoBlue/10 rounded-2xl p-5 text-center cursor-pointer transition flex flex-col items-center justify-center gap-1.5 group"
         >
           <div class="w-12 h-12 rounded-2xl bg-duoBlue/20 text-duoBlueDark flex items-center justify-center mb-1 group-hover:scale-105 transition-transform">
             <i data-lucide="file-text" class="w-6 h-6"></i>
           </div>
-          <p class="font-black text-xs sm:text-sm text-slate-800">Kéo & Thả file PDF vào đây</p>
-          <p class="text-[11px] text-slate-500 font-bold">Mẹo: Kéo thả cùng lúc cả file PDF và các file Audio (.mp3) để tự động nhận diện!</p>
+          <p class="font-bold text-xs sm:text-sm text-slate-800">Chọn tệp PDF hoặc kéo thả vào đây</p>
+          <p class="text-[11px] text-slate-500 font-bold">Có thể thả PDF và các tệp âm thanh cùng lúc.</p>
           <input type="file" id="file-pdf-input" accept="application/pdf" class="hidden" />
         </div>
 
@@ -40,14 +40,14 @@ export function renderUploadModalHtml(): string {
         <div id="selected-file-info" class="hidden bg-emerald-50 border-2 border-duoGreen p-2.5 rounded-xl flex items-center justify-between">
           <div class="flex items-center gap-2 truncate">
             <i data-lucide="check-circle-2" class="w-4 h-4 text-duoGreen flex-shrink-0"></i>
-            <span id="selected-file-name" class="font-black text-xs text-slate-800 truncate">tailieu.pdf</span>
+            <span id="selected-file-name" class="font-bold text-xs text-slate-800 truncate">tailieu.pdf</span>
           </div>
           <span id="selected-file-size" class="text-[11px] font-bold text-slate-500 flex-shrink-0">2.4 MB</span>
         </div>
 
         <!-- Book Title Input -->
         <div>
-          <label class="block font-black text-[11px] text-slate-700 uppercase tracking-wider mb-1">Tên Sách / Giáo Trình *</label>
+          <label for="input-book-title" class="block font-semibold text-[11px] text-slate-700 uppercase tracking-wider mb-1">Tên giáo trình *</label>
           <input 
             type="text" 
             id="input-book-title" 
@@ -57,7 +57,7 @@ export function renderUploadModalHtml(): string {
         </div>
 
         <div>
-          <label for="select-book-category" class="block font-black text-[11px] text-slate-700 uppercase tracking-wider mb-1">Danh mục</label>
+          <label for="select-book-category" class="block font-semibold text-[11px] text-slate-700 uppercase tracking-wider mb-1">Danh mục</label>
           <select id="select-book-category" class="w-full px-3.5 py-2 bg-[#F0F0F0] border-2 border-b-4 border-[#E5E5E5] rounded-xl font-bold text-xs sm:text-sm">
             <option value="textbook">Giáo trình</option>
             <option value="exercise">Bài tập</option>
@@ -67,13 +67,13 @@ export function renderUploadModalHtml(): string {
 
         <!-- 3D Book Theme Color Selection -->
         <div>
-          <label class="block font-black text-[11px] text-slate-700 uppercase tracking-wider mb-1">Màu Bìa 3D Chủ Đạo</label>
+          <label for="input-book-title" class="block font-semibold text-[11px] text-slate-700 uppercase tracking-wider mb-1">Màu bìa</label>
           <select id="select-book-color" class="w-full px-3.5 py-2 bg-[#F0F0F0] border-2 border-b-4 border-[#E5E5E5] rounded-xl font-bold text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-duoBlue focus:bg-white">
-            <option value="emerald">🟢 Xanh Lá Học Tập (Emerald)</option>
-            <option value="sky">🔵 Xanh Dương Năng Động (Sky)</option>
-            <option value="purple">🟣 Tím Tri Thức (Purple)</option>
-            <option value="amber">🟡 Vàng Tươi Sáng (Amber)</option>
-            <option value="red">🔴 Đỏ Nổi Bật (Red)</option>
+            <option value="emerald">Xanh lá</option>
+            <option value="sky">Xanh dương</option>
+            <option value="purple">Tím</option>
+            <option value="amber">Vàng</option>
+            <option value="red">Đỏ</option>
           </select>
         </div>
 
@@ -82,12 +82,12 @@ export function renderUploadModalHtml(): string {
           <div class="flex items-center justify-between flex-wrap gap-2">
             <div class="flex items-center gap-2">
               <i data-lucide="headphones" class="w-4 h-4 text-duoPurpleDark"></i>
-              <label class="font-black text-xs text-duoPurpleDark">Bài Nghe Audio (<span id="upload-tracks-count">0</span> bài)</label>
+              <label class="font-bold text-xs text-duoPurpleDark">Bài Nghe Audio (<span id="upload-tracks-count">0</span> bài)</label>
             </div>
             
             <div class="flex items-center gap-1.5">
-              <label class="btn-3d btn-purple text-white text-[11px] font-black px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer">
-                <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i> ⚡ Chọn Audio (WAV / MP3)
+              <label class="btn-3d btn-purple text-white text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer">
+                <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i> Chọn tệp audio
                 <input type="file" id="input-modal-batch-audio" multiple accept="audio/*,.mp3,.wav,.wave,.m4a,.aac,.ogg,.flac" class="hidden" />
               </label>
             </div>
@@ -101,7 +101,7 @@ export function renderUploadModalHtml(): string {
         <div class="p-3.5 bg-rose-50/60 border-2 border-rose-200 rounded-2xl space-y-2">
           <div class="flex items-center gap-2">
             <i data-lucide="video" class="w-4 h-4 text-duoRed"></i>
-            <label class="font-black text-xs text-duoRedDark">Đính Kèm Link Video Giảng Dạy (YouTube / MP4)</label>
+            <label class="font-bold text-xs text-duoRedDark">Liên kết video (YouTube hoặc MP4)</label>
           </div>
           <input 
             type="text" 
@@ -117,13 +117,13 @@ export function renderUploadModalHtml(): string {
       <div class="flex items-center justify-between pt-3 border-t-2 border-slate-100">
         <div class="flex items-center gap-1.5 text-xs text-slate-500 font-bold">
           <i data-lucide="hard-drive" class="w-4 h-4 text-emerald-500"></i>
-          <span>Lưu trữ cục bộ & Firebase Cloud</span>
+          <span>Lưu trên thiết bị</span>
         </div>
         <div class="flex items-center gap-2">
           <button id="btn-cancel-upload" class="btn-3d btn-white font-extrabold px-4 py-2 rounded-xl text-xs">Hủy</button>
           <button id="btn-submit-book" class="btn-3d btn-green font-extrabold px-5 py-2 rounded-xl text-xs flex items-center gap-1.5">
             <i data-lucide="check" class="w-4 h-4"></i>
-            <span>Lưu & Mở Sách 3D</span>
+            <span>Lưu và mở sách</span>
           </button>
         </div>
       </div>

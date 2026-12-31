@@ -73,6 +73,8 @@ export function initMediaDock(book: Book | null, forceResetTrack = false): void 
   if (trackCountBadge) trackCountBadge.innerText = `${trackCount} bài nghe`;
 
   if (trackCount === 0) {
+    audioEl?.pause();
+    appState.set('currentAudioTrack', null);
     mediaDockState.loadedBookId = book?.id || null;
     mediaDockState.currentTrackId = null;
     mediaDockState.currentTrackIndex = 0;
