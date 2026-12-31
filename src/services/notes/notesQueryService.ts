@@ -1,6 +1,6 @@
 import { assertLibrarySession } from '../librarySession';
 import { initNotesDB, STORE_NOTES } from './notesDbService';
-import { SmartNoteRecord } from './notesTypes';
+import { isPrivateNoteRecord, SmartNoteRecord } from './notesTypes';
 import { ExtractedVocabItem, NoteVisibility } from '../lessons/lessonTypes';
 
 export function makeSessionNoteId(params: {
@@ -35,7 +35,7 @@ export function extractVocabFromNotes(notes: SmartNoteRecord[]): ExtractedVocabI
   const seen = new Set<string>();
 
   for (const note of notes) {
-    if (note.id.includes('::private::')) continue;
+    if (isPrivateNoteRecord(note)) continue;
     const lines = (note.plainText || '').split('\n').map(l => l.trim()).filter(Boolean);
 
     for (let i = 0; i < lines.length; i++) {

@@ -5,14 +5,23 @@ export type NoteSaveStatus = 'idle' | 'saving' | 'saved_local' | 'synced' | 'uns
 export interface SmartNoteRecord {
   id: string;
   bookId: string;
+  sessionId?: string;
+  visibility?: 'teaching' | 'private';
   scope: 'lesson' | 'page';
   pageNumber?: number;
   html: string;
   plainText: string;
   updatedAt: number;
   version: number;
+  cloudRevision?: number;
   migratedFromLegacy?: boolean;
   deletedAt?: number | null;
+}
+
+export function isPrivateNoteRecord(note: Pick<SmartNoteRecord, 'id' | 'visibility'>): boolean {
+  if (note.visibility === 'private') return true;
+  if (note.visibility === 'teaching') return false;
+  return note.id.includes('::private::');
 }
 
 export interface SmartNoteVersion {

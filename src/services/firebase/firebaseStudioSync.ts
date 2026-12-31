@@ -1,171 +1,198 @@
-import { collection, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
+import {
+  collection, doc, getDoc, getDocs, query, runTransaction, serverTimestamp, setDoc, where
+} from 'firebase/firestore';
 import { assertLibrarySession } from '../librarySession';
-import { SmartNoteRecord } from '../notes/notesTypes';
-import { saveSmartNote, loadSmartNote } from '../notes/notesDbService';
-import { PageAnnotationRecord } from '../annotation/annotationTypes';
-import { loadPageAnnotations, savePageAnnotations } from '../annotation/annotationDbService';
+import { SmartNoteRecord, isPrivateNoteRecord } from '../notes/notesTypes';
+import { loadSmartNote, saveSmartNote } from '../notes/notesDbService';
 import { auth, db, withTimeout } from './firebaseClient';
 import { getVerifiedEmailLibraryId } from './firebaseLibraryPath';
-import { sanitizeFirestoreId } from './firebaseMediaHelpers';
+import {
+  canonicalToDocId, computePayloadChecksum, reassembleVerifiedChunks,
+  splitUtf8Chunks, utf8ByteLength, VerifiedChunkPart
+} from './studioChunkCodec';
 
-/**
- * Local-first, conflict-safe Cloud Sync for Smart Notes and Vector Annotations.
- * Completely separate from PDF/Audio book documents — never reloads or touches books!
- */
-export async function syncSmartNoteToCloud(note: SmartNoteRecord): Promise<'synced' | 'skipped' | 'conflict_remote_newer'> {
+export type StudioSyncResult =
+  | { status: 'synced'; revision: number; docId: string }
+  | { status: 'skipped' }
+  | { status: 'conflict'; remoteRevision: number };
+
+const inferSessionId = (note: SmartNoteRecord): string =>
+  note.sessionId || (note.id.split('::')[1] || 'default');
+export async function syncSmartNoteToCloud(note: SmartNoteRecord): Promise<StudioSyncResult> {
   assertLibrarySession();
   const libraryId = getVerifiedEmailLibraryId();
   const uid = auth.currentUser?.uid;
-  if (!libraryId || !uid) return 'skipped';
+  if (!libraryId || !uid) return { status: 'skipped' };
 
-  const docId = sanitizeFirestoreId(note.id);
-  const ref = doc(db, 'libraries', libraryId, 'studioNotes', docId);
-  const snap = await withTimeout(getDoc(ref), 15000);
+  const docId = canonicalToDocId('sn', note.id);
+  const noteRef = doc(db, 'libraries', libraryId, 'studioNotes', docId);
+  const chunksCol = collection(db, 'libraries', libraryId, 'studioNotes', docId, 'chunks');
 
-  if (snap.exists()) {
-    const remote = snap.data() as { lastModified?: number; html?: string; version?: number; deletedAt?: number | null };
-    // Never overwrite a newer remote revision with an older local copy
-    if ((remote.lastModified || 0) > (note.updatedAt || 0)) {
-      await saveSmartNote({
-        id: note.id,
-        bookId: note.bookId,
-        scope: note.scope,
-        pageNumber: note.pageNumber,
-        html: remote.html || '',
-        updatedAt: remote.lastModified,
-        deletedAt: remote.deletedAt ?? null
-      });
-      return 'conflict_remote_newer';
-    }
-    await withTimeout(updateDoc(ref, {
-      ownerId: uid,
-      html: note.html.slice(0, 450000),
-      plainText: note.plainText.slice(0, 200000),
-      version: Math.max(1, note.version || 1),
-      lastModified: note.updatedAt,
-      deletedAt: note.deletedAt ?? null,
-      updatedAt: serverTimestamp()
-    }), 15000);
-  } else {
-    await withTimeout(setDoc(ref, {
-      id: docId,
-      ownerId: uid,
-      ownerEmail: libraryId,
-      bookId: sanitizeFirestoreId(note.bookId),
-      scope: note.scope,
-      ...(note.pageNumber !== undefined && { pageNumber: note.pageNumber }),
-      html: note.html.slice(0, 450000),
-      plainText: note.plainText.slice(0, 200000),
-      version: Math.max(1, note.version || 1),
-      lastModified: note.updatedAt,
-      deletedAt: note.deletedAt ?? null,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    }), 15000);
+  const expectedBaseRev = note.cloudRevision ?? 0;
+  const preSnap = await withTimeout(getDoc(noteRef), 15000);
+  if (preSnap.exists()) {
+    const remoteRev = (preSnap.data() as { revision?: number }).revision || 0;
+    if (remoteRev > expectedBaseRev) return { status: 'conflict', remoteRevision: remoteRev };
   }
+
+  const payload = JSON.stringify({ html: note.html || '', plainText: note.plainText || '' });
+  const totalBytes = utf8ByteLength(payload);
+  const checksum = computePayloadChecksum(payload);
+  const chunks = splitUtf8Chunks(payload);
+  const nextRevision = expectedBaseRev + 1;
+
+  // Step 1: Upload all revision-scoped chunks BEFORE publishing manifest
+  for (let i = 0; i < chunks.length; i++) {
+    assertLibrarySession();
+    const chunkId = `r${nextRevision}_c${i}`;
+    await withTimeout(
+      setDoc(doc(chunksCol, chunkId), {
+        ownerId: uid,
+        ownerEmail: libraryId,
+        noteDocId: docId,
+        revision: nextRevision,
+        chunkIndex: i,
+        data: chunks[i],
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      }),
+      25000,
+      'Tải gói dữ liệu ghi chú quá thời gian chờ.'
+    );
+  }
+
+  // Step 2: Atomic compare-and-set manifest publish via Firestore transaction
+  const visibility = isPrivateNoteRecord(note) ? 'private' : 'teaching';
+  const sessionId = inferSessionId(note);
+
+  const txResult = await withTimeout(
+    runTransaction(db, async (tx) => {
+      const snap = await tx.get(noteRef);
+      if (snap.exists()) {
+        const remote = snap.data() as { revision?: number };
+        const remoteRev = remote.revision || 0;
+        if (remoteRev > expectedBaseRev) {
+          return { status: 'conflict' as const, remoteRevision: remoteRev };
+        }
+        tx.update(noteRef, {
+          ownerId: uid,
+          canonicalId: note.id,
+          bookId: note.bookId,
+          sessionId,
+          visibility,
+          scope: note.scope,
+          pageNumber: note.pageNumber ?? null,
+          revision: nextRevision,
+          chunkCount: chunks.length,
+          totalBytes,
+          checksum,
+          lastModified: note.updatedAt,
+          deletedAt: note.deletedAt ?? null,
+          updatedAt: serverTimestamp()
+        });
+      } else {
+        tx.set(noteRef, {
+          id: docId,
+          canonicalId: note.id,
+          ownerId: uid,
+          ownerEmail: libraryId,
+          bookId: note.bookId,
+          sessionId,
+          visibility,
+          scope: note.scope,
+          pageNumber: note.pageNumber ?? null,
+          revision: nextRevision,
+          chunkCount: chunks.length,
+          totalBytes,
+          checksum,
+          lastModified: note.updatedAt,
+          deletedAt: note.deletedAt ?? null,
+          migratedFromLegacy: Boolean(note.migratedFromLegacy),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+      }
+      return { status: 'synced' as const, revision: nextRevision, docId };
+    }),
+    25000
+  );
+
   assertLibrarySession();
-  return 'synced';
+  if (txResult.status === 'synced') {
+    await saveSmartNote({
+      id: note.id,
+      bookId: note.bookId,
+      sessionId,
+      visibility,
+      scope: note.scope,
+      pageNumber: note.pageNumber,
+      html: note.html,
+      updatedAt: note.updatedAt,
+      cloudRevision: nextRevision,
+      deletedAt: note.deletedAt ?? null
+    });
+  }
+  return txResult;
 }
 
-export async function pullStudioNotesFromCloud(bookId: string): Promise<number> {
+/** Pulls Smart Notes for a book, verifying chunks & checksum; fails closed preserving local copy. */
+export async function pullStudioNotesFromCloud(bookId: string): Promise<{ updated: number; failed: number }> {
   assertLibrarySession();
   const libraryId = getVerifiedEmailLibraryId();
-  if (!libraryId) return 0;
+  if (!libraryId) return { updated: 0, failed: 0 };
 
-  const safeBookId = sanitizeFirestoreId(bookId);
   const colRef = collection(db, 'libraries', libraryId, 'studioNotes');
   const snap = await withTimeout(
-    getDocs(query(colRef, where('ownerEmail', '==', libraryId), where('bookId', '==', safeBookId))),
-    20000
+    getDocs(query(colRef, where('ownerEmail', '==', libraryId), where('bookId', '==', bookId))),
+    25000
   );
   assertLibrarySession();
 
   let updated = 0;
+  let failed = 0;
+
   for (const d of snap.docs) {
-    const data = d.data() as any;
-    const local = await loadSmartNote(data.id);
-    if (!local || (data.lastModified || 0) > (local.updatedAt || 0)) {
+    const m = d.data() as any;
+    const canonicalId: string = m.canonicalId || m.id;
+    const remoteRev: number = m.revision || 1;
+    const local = await loadSmartNote(canonicalId);
+
+    // Skip if local already has this revision or newer
+    if (local && (local.cloudRevision ?? 0) >= remoteRev) continue;
+
+    try {
+      const chunksCol = collection(db, 'libraries', libraryId, 'studioNotes', d.id, 'chunks');
+      const chunkSnap = await withTimeout(
+        getDocs(query(chunksCol, where('ownerEmail', '==', libraryId), where('revision', '==', remoteRev))),
+        25000
+      );
+      const parts: VerifiedChunkPart[] = chunkSnap.docs.map(cd => {
+        const cdata = cd.data() as { chunkIndex: number; data: string };
+        return { chunkIndex: cdata.chunkIndex, data: cdata.data };
+      });
+
+      const joined = reassembleVerifiedChunks(parts, m.chunkCount, m.checksum, m.totalBytes);
+      const parsed = JSON.parse(joined) as { html: string; plainText?: string };
+
       await saveSmartNote({
-        id: data.id,
-        bookId: data.bookId,
-        scope: data.scope === 'page' ? 'page' : 'lesson',
-        pageNumber: data.pageNumber,
-        html: data.html || '',
-        updatedAt: data.lastModified || Date.now(),
-        deletedAt: data.deletedAt ?? null
+        id: canonicalId,
+        bookId: m.bookId,
+        sessionId: m.sessionId,
+        visibility: m.visibility === 'private' ? 'private' : 'teaching',
+        scope: m.scope === 'page' ? 'page' : 'lesson',
+        pageNumber: typeof m.pageNumber === 'number' ? m.pageNumber : undefined,
+        html: parsed.html || '',
+        updatedAt: m.lastModified || Date.now(),
+        cloudRevision: remoteRev,
+        deletedAt: m.deletedAt ?? null
       });
       updated += 1;
-    }
-  }
-  return updated;
-}
-
-export async function syncPageAnnotationToCloud(rec: PageAnnotationRecord): Promise<'synced' | 'skipped' | 'conflict_remote_newer'> {
-  assertLibrarySession();
-  const libraryId = getVerifiedEmailLibraryId();
-  const uid = auth.currentUser?.uid;
-  if (!libraryId || !uid) return 'skipped';
-
-  const docId = sanitizeFirestoreId(rec.id);
-  const ref = doc(db, 'libraries', libraryId, 'studioAnnotations', docId);
-  const snap = await withTimeout(getDoc(ref), 15000);
-  const objectsJson = JSON.stringify(rec.objects || []).slice(0, 450000);
-
-  if (snap.exists()) {
-    const remote = snap.data() as { lastModified?: number; objectsJson?: string };
-    if ((remote.lastModified || 0) > (rec.updatedAt || 0)) {
-      try {
-        const parsed = JSON.parse(remote.objectsJson || '[]');
-        await savePageAnnotations(rec.bookId, rec.sessionId, rec.pageIndex, parsed);
-      } catch {}
-      return 'conflict_remote_newer';
-    }
-    await withTimeout(updateDoc(ref, {
-      ownerId: uid,
-      objectsJson,
-      version: Math.max(1, rec.version || 1),
-      lastModified: rec.updatedAt,
-      updatedAt: serverTimestamp()
-    }), 15000);
-  } else {
-    await withTimeout(setDoc(ref, {
-      id: docId,
-      ownerId: uid,
-      ownerEmail: libraryId,
-      bookId: sanitizeFirestoreId(rec.bookId),
-      sessionId: sanitizeFirestoreId(rec.sessionId),
-      pageIndex: Math.max(0, rec.pageIndex),
-      objectsJson,
-      version: Math.max(1, rec.version || 1),
-      lastModified: rec.updatedAt,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    }), 15000);
-  }
-  assertLibrarySession();
-  return 'synced';
-}
-
-export async function pullPageAnnotationFromCloud(
-  bookId: string,
-  sessionId: string,
-  pageIndex: number
-): Promise<boolean> {
-  assertLibrarySession();
-  const libraryId = getVerifiedEmailLibraryId();
-  if (!libraryId) return false;
-  const local = await loadPageAnnotations(bookId, sessionId, pageIndex);
-  const docId = sanitizeFirestoreId(`${bookId}::${sessionId}::${pageIndex}`);
-  const snap = await withTimeout(getDoc(doc(db, 'libraries', libraryId, 'studioAnnotations', docId)), 15000);
-  if (!snap.exists()) return false;
-  const data = snap.data() as { lastModified?: number; objectsJson?: string };
-  if (!local || (data.lastModified || 0) > (local.updatedAt || 0)) {
-    try {
-      await savePageAnnotations(bookId, sessionId, pageIndex, JSON.parse(data.objectsJson || '[]'));
-      return true;
     } catch {
-      return false;
+      // Fail closed: keep previous good local copy intact
+      failed += 1;
     }
   }
-  return false;
+  return { updated, failed };
 }
+
+export { pullPageAnnotationFromCloud, syncPageAnnotationToCloud } from './firebaseStudioAnnotationSync';

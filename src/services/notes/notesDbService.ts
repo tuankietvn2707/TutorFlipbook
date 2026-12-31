@@ -104,10 +104,13 @@ export async function saveSmartNote(
         const prev = getReq.result as SmartNoteRecord | undefined;
         finalRecord = {
           ...note,
+          sessionId: note.sessionId ?? prev?.sessionId,
+          visibility: note.visibility ?? prev?.visibility,
           html: cleanHtml,
           plainText,
           updatedAt: now,
           version: (prev?.version ?? 0) + 1,
+          cloudRevision: note.cloudRevision ?? prev?.cloudRevision,
           migratedFromLegacy: note.migratedFromLegacy ?? prev?.migratedFromLegacy ?? false,
           deletedAt: note.deletedAt ?? null
         };
